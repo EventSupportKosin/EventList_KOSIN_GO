@@ -851,6 +851,234 @@ function LabeledMultiSelectWithOther({
     className: "w-full text-left px-3 py-2 text-sm text-[#074089] font-medium bg-blue-50/70 hover:bg-blue-100 border-t border-stone-100"
   }, `+ เพิ่ม "${customCandidate}"`)));
 }
+// ช่องค้นหาสถานที่บนแผนที่อัตโนมัติ (ไม่ต้องก็อปลิงก์เอง) หรือวางลิงก์ Google Maps ตรงๆ ก็ได้
+function extractMapEmbedQuery(url, fallbackVenue) {
+  const u = String(url || "").trim();
+  if (u) {
+    const qMatch = u.match(/[?&](?:q|query)=([^&]+)/);
+    if (qMatch && qMatch[1]) {
+      try {
+        return decodeURIComponent(qMatch[1].replace(/\+/g, " "));
+      } catch (e) {
+        return qMatch[1];
+      }
+    }
+    const atMatch = u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if (atMatch) return `${atMatch[1]},${atMatch[2]}`;
+  }
+  return String(fallbackVenue || "").trim();
+}
+
+function GoogleMapsPicker({
+  venueName,
+  onVenueChange,
+  mapUrl,
+  onMapUrlChange,
+  savedVenues
+}) {
+  const [searchText, setSearchText] = useState("");
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, []);
+
+  async function runSearch(rawQuery) {
+    const q = String(rawQuery || "").trim();
+    if (!q || /^https?:\/\//i.test(q)) {
+      setResults([]);
+      return;
+    }
+    setOpen(true);
+    setSearching(true);
+    const qLower = q.toLowerCase();
+    const localMatches = (savedVenues || [])
+      .filter(v => v.venueName && v.mapUrl && v.venueName.toLowerCase().includes(qLower))
+      .slice(0, 4)
+      .map(v => ({
+        source: "saved",
+        title: v.venueName,
+        subtitle: "เคยบันทึกไว้ในแอป",
+        mapUrl: v.mapUrl
+      }));
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=th&accept-language=th&limit=6&q=${encodeURIComponent(q)}`
+      );
+      const data = res.ok ? await res.json() : [];
+      const osmMatches = Array.isArray(data) ? data.map(item => {
+        const parts = String(item.display_name || "").split(",").map(s => s.trim()).filter(Boolean);
+        return {
+          source: "osm",
+          title: parts[0] || q,
+          subtitle: parts.slice(1, 4).join(" · "),
+          mapUrl: `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lon}`
+        };
+      }) : [];
+      setResults([...localMatches, ...osmMatches]);
+    } catch (err) {
+      console.error("[MAPS SEARCH]", err);
+      setResults(localMatches);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  useEffect(() => {
+    const q = searchText.trim();
+    if (!q || /^https?:\/\//i.test(q)) {
+      setResults([]);
+      return;
+    }
+    const t = setTimeout(() => { runSearch(q); }, 450);
+    return () => clearTimeout(t);
+  }, [searchText]);
+
+  function pickResult(item) {
+    onMapUrlChange(item.mapUrl);
+    if (!String(venueName || "").trim() && item.title) {
+      onVenueChange(item.title);
+    }
+    setSearchText("");
+    setOpen(false);
+    setShowPreview(true);
+  }
+
+  function buildFromText(text) {
+    const q = String(text || "").trim();
+    if (!q) return;
+    onMapUrlChange(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`);
+    if (!String(venueName || "").trim()) {
+      onVenueChange(q);
+    }
+    setSearchText("");
+    setOpen(false);
+    setShowPreview(true);
+  }
+
+  const embedQuery = extractMapEmbedQuery(mapUrl, "");
+  const isUrlValue = /^https?:\/\//i.test(String(mapUrl || "").trim());
+
+  return React.createElement("div", {
+    ref: wrapRef,
+    className: "space-y-2 relative"
+  }, React.createElement("div", {
+    className: "flex items-center justify-between gap-2"
+  }, React.createElement("label", {
+    className: "block text-sm font-medium text-stone-700"
+  }, "ลิงก์ Google Maps (ค้นหาชื่อได้เลย หรือวางลิงก์)"), String(venueName || "").trim() && React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setSearchText(venueName.trim());
+      runSearch(venueName.trim());
+    },
+    className: "text-xs font-medium text-[#074089] hover:underline shrink-0"
+  }, "ค้นหาจากชื่อสถานที่")), React.createElement("div", {
+    className: "flex gap-1.5"
+  }, React.createElement("div", {
+    className: "relative flex-1 min-w-0"
+  }, React.createElement("input", {
+    type: "text",
+    value: searchText || mapUrl || "",
+    onChange: e => {
+      const v = e.target.value;
+      if (/^https?:\/\//i.test(v.trim()) || v === "") {
+        setSearchText("");
+        onMapUrlChange(v.trim());
+        setOpen(false);
+      } else {
+        setSearchText(v);
+      }
+    },
+    onKeyDown: e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runSearch(searchText || venueName);
+      } else if (e.key === "Escape") {
+        setOpen(false);
+      }
+    },
+    placeholder: "พิมพ์ชื่อสถานที่ (เช่น รพ.จุฬา) หรือวางลิงก์",
+    className: "w-full border border-stone-300 rounded-md pl-3 pr-8 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/50"
+  }), (searchText || mapUrl) && React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      setSearchText("");
+      onMapUrlChange("");
+      setResults([]);
+      setOpen(false);
+      setShowPreview(false);
+    },
+    className: "absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 flex items-center justify-center text-xs",
+    title: "ล้างค่า"
+  }, "×")), React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      const q = (searchText || venueName || "").trim();
+      if (q) {
+        setSearchText(q);
+        runSearch(q);
+      }
+    },
+    disabled: searching || !(searchText || venueName || "").trim(),
+    className: "px-3 py-2 rounded-md bg-blue-50 text-[#074089] border border-blue-200 text-xs font-semibold hover:bg-blue-100 disabled:opacity-40 shrink-0"
+  }, searching ? "กำลังหา..." : "ค้นหา")), open && React.createElement("div", {
+    className: "border border-stone-200 rounded-md bg-white shadow-lg max-h-60 overflow-y-auto divide-y divide-stone-100 z-30 relative"
+  }, searching && results.length === 0 && React.createElement("div", {
+    className: "px-3 py-2 text-xs text-stone-400"
+  }, "กำลังค้นหาสถานที่..."), results.map((item, idx) => React.createElement("button", {
+    key: idx,
+    type: "button",
+    onClick: () => pickResult(item),
+    className: "w-full text-left px-3 py-2 hover:bg-blue-50 transition-colors"
+  }, React.createElement("div", {
+    className: "text-sm font-medium text-stone-800 flex items-center gap-1.5"
+  }, React.createElement(MapPin, {
+    className: "w-3.5 h-3.5 text-[#074089] shrink-0"
+  }), React.createElement("span", {
+    className: "truncate"
+  }, item.title)), item.subtitle && React.createElement("div", {
+    className: "text-[11px] text-stone-500 pl-5 truncate"
+  }, item.subtitle))), (searchText.trim() || String(venueName || "").trim()) && React.createElement("button", {
+    type: "button",
+    onClick: () => buildFromText(searchText.trim() || venueName.trim()),
+    className: "w-full text-left px-3 py-2 text-xs font-medium text-[#074089] bg-blue-50/70 hover:bg-blue-100"
+  }, `📍 ใช้ลิงก์ค้นหา Google Maps สำหรับ "${searchText.trim() || venueName.trim()}"`)), isUrlValue && React.createElement("div", {
+    className: "flex items-center gap-3 text-xs pt-0.5"
+  }, React.createElement("a", {
+    href: mapUrl,
+    target: "_blank",
+    rel: "noopener noreferrer",
+    className: "text-[#074089] font-medium hover:underline flex items-center gap-1"
+  }, React.createElement(MapPin, {
+    className: "w-3.5 h-3.5"
+  }), "เปิดใน Google Maps ↗"), embedQuery && React.createElement("button", {
+    type: "button",
+    onClick: () => setShowPreview(p => !p),
+    className: "text-stone-500 hover:text-stone-800 hover:underline"
+  }, showPreview ? "ซ่อนแผนที่" : "ดูหมุดบนแผนที่")), showPreview && embedQuery && React.createElement("div", {
+    className: "rounded-lg overflow-hidden border border-stone-200 bg-stone-100"
+  }, React.createElement("iframe", {
+    title: "Google Maps Preview",
+    src: `https://maps.google.com/maps?q=${encodeURIComponent(embedQuery)}&z=16&output=embed`,
+    className: "w-full h-44 border-0",
+    loading: "lazy"
+  })));
+}
 // เลือกลูกงานแยกตามวันที่ (1-5 วันหรือมากกว่า) — แต่ละวันเลือกวันที่และลูกงานหลายคนได้อิสระ
 function SubWorkersByDateEditor({
   label,
@@ -1571,6 +1799,14 @@ function SitePhotoLog() {
     }
   }
   const activeJob = jobs.find(j => j.id === activeJobId);
+  const savedVenues = Array.from(
+    jobs.reduce((acc, j) => {
+      if (j.venueName && j.mapUrl && !acc.has(j.venueName)) {
+        acc.set(j.venueName, { venueName: j.venueName, mapUrl: j.mapUrl });
+      }
+      return acc;
+    }, new Map()).values()
+  );
   const allGroupKeys = jobs.map(j => monthGroupKey(j.date));
   const filterYearOptions = Array.from(new Set(allGroupKeys.filter(k => k !== "9999-99").map(k => k.split("-")[0]))).sort((a, b) => b.localeCompare(a));
   const completedCount = jobs.filter(j => computeStatus(j) === "green").length;
@@ -2016,12 +2252,12 @@ function SitePhotoLog() {
     value: form.roomDetail,
     onChange: e => setF("roomDetail", e.target.value),
     placeholder: "เช่น ตึก A ชั้น 3 ห้อง Ballroom"
-  }), React.createElement(LabeledInput, {
-    label: "ลิงก์ Google Maps (ไม่บังคับ)",
-    type: "url",
-    value: form.mapUrl,
-    onChange: e => setF("mapUrl", e.target.value),
-    placeholder: "วางลิงก์จาก Google Maps ที่นี่"
+  }), React.createElement(GoogleMapsPicker, {
+    venueName: form.venueName,
+    onVenueChange: v => setF("venueName", v),
+    mapUrl: form.mapUrl,
+    onMapUrlChange: v => setF("mapUrl", v),
+    savedVenues: savedVenues
   })), React.createElement("div", {
     className: "space-y-3"
   }, React.createElement("div", {
@@ -2114,12 +2350,12 @@ function SitePhotoLog() {
     value: editForm.roomDetail,
     onChange: e => setEF("roomDetail", e.target.value),
     placeholder: "เช่น ตึก A ชั้น 3 ห้อง Ballroom"
-  }), React.createElement(LabeledInput, {
-    label: "ลิงก์ Google Maps (ไม่บังคับ)",
-    type: "url",
-    value: editForm.mapUrl,
-    onChange: e => setEF("mapUrl", e.target.value),
-    placeholder: "วางลิงก์จาก Google Maps ที่นี่"
+  }), React.createElement(GoogleMapsPicker, {
+    venueName: editForm.venueName,
+    onVenueChange: v => setEF("venueName", v),
+    mapUrl: editForm.mapUrl,
+    onMapUrlChange: v => setEF("mapUrl", v),
+    savedVenues: savedVenues
   })), React.createElement("div", {
     className: "space-y-3"
   }, React.createElement("div", {
@@ -2193,13 +2429,11 @@ function SitePhotoLog() {
     className: "w-4 h-4 text-white opacity-0 group-hover:opacity-100"
   }))), React.createElement("div", {
     className: "space-y-0.5 min-w-0"
-  }, activeJob.jobType && React.createElement("div", null, "ประเภทงาน: ", activeJob.jobType), activeJob.venueName && React.createElement(activeJob.mapUrl ? "a" : "div", {
-    className: `flex items-center gap-1 ${activeJob.mapUrl ? "text-blue-700 underline underline-offset-2" : ""}`,
-    ...(activeJob.mapUrl ? {
-      href: activeJob.mapUrl,
-      target: "_blank",
-      rel: "noopener noreferrer"
-    } : {})
+  }, activeJob.jobType && React.createElement("div", null, "ประเภทงาน: ", activeJob.jobType), activeJob.venueName && React.createElement("a", {
+    className: "flex items-center gap-1 text-blue-700 underline underline-offset-2",
+    href: activeJob.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeJob.venueName)}`,
+    target: "_blank",
+    rel: "noopener noreferrer"
   }, React.createElement(MapPin, {
     className: "w-3 h-3"
   }), activeJob.venueName, activeJob.roomDetail ? ` · ${activeJob.roomDetail}` : ""), activeJob.representative && React.createElement("div", {
