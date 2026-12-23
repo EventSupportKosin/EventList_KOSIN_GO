@@ -53,6 +53,9 @@
       box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
     }
   }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
   #job-pdf-print-area { display: none; }
   @media print {
     @page { size: A4 portrait; margin: 12mm; }
@@ -231,6 +234,46 @@ const History = p => React.createElement(Icon, p, React.createElement("path", {
   d: "M3 3v5h5"
 }), React.createElement("path", {
   d: "M12 7v5l4 2"
+}));
+const Search = p => React.createElement(Icon, p, React.createElement("circle", {
+  cx: "11", cy: "11", r: "8"
+}), React.createElement("path", { d: "m21 21-4.3-4.3" }));
+const CalendarIcon = p => React.createElement(Icon, p, React.createElement("rect", {
+  width: "18", height: "18", x: "3", y: "4", rx: "2"
+}), React.createElement("line", { x1: "16", x2: "16", y1: "2", y2: "6" }), React.createElement("line", { x1: "8", x2: "8", y1: "2", y2: "6" }), React.createElement("line", { x1: "3", x2: "21", y1: "10", y2: "10" }));
+const Archive = p => React.createElement(Icon, p, React.createElement("rect", {
+  width: "20", height: "5", x: "2", y: "3", rx: "1"
+}), React.createElement("path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" }), React.createElement("path", { d: "M10 12h4" }));
+const CopyIcon = p => React.createElement(Icon, p, React.createElement("rect", {
+  width: "14", height: "14", x: "8", y: "8", rx: "2"
+}), React.createElement("path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" }));
+const RefreshCw = p => React.createElement(Icon, p, React.createElement("path", {
+  d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"
+}), React.createElement("path", { d: "M21 3v5h-5" }), React.createElement("path", {
+  d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"
+}), React.createElement("path", { d: "M8 16H3v5" }));
+const SlidersHorizontal = p => React.createElement(Icon, p, React.createElement("line", {
+  x1: "21", x2: "14", y1: "4", y2: "4"
+}), React.createElement("line", { x1: "10", x2: "3", y1: "4", y2: "4" }), React.createElement("line", {
+  x1: "21", x2: "12", y1: "12", y2: "12"
+}), React.createElement("line", { x1: "8", x2: "3", y1: "12", y2: "12" }), React.createElement("line", {
+  x1: "21", x2: "16", y1: "20", y2: "20"
+}), React.createElement("line", { x1: "12", x2: "3", y1: "20", y2: "20" }), React.createElement("line", {
+  x1: "14", x2: "14", y1: "2", y2: "6"
+}), React.createElement("line", { x1: "8", x2: "8", y1: "10", y2: "14" }), React.createElement("line", {
+  x1: "16", x2: "16", y1: "18", y2: "22"
+}));
+const ChevronLeft = p => React.createElement(Icon, p, React.createElement("path", { d: "m15 18-6-6 6-6" }));
+const ChevronRight = p => React.createElement(Icon, p, React.createElement("path", { d: "m9 18 6-6-6-6" }));
+const HomeIcon = p => React.createElement(Icon, p, React.createElement("path", {
+  d: "m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+}), React.createElement("polyline", { points: "9 22 9 12 15 12 15 22" }));
+const CheckIcon = p => React.createElement(Icon, p, React.createElement("path", { d: "M20 6 9 17l-5-5" }));
+const XIcon = p => React.createElement(Icon, p, React.createElement("path", { d: "M18 6 6 18" }), React.createElement("path", { d: "m6 6 12 12" }));
+const ExternalLinkIcon = p => React.createElement(Icon, p, React.createElement("path", {
+  d: "M15 3h6v6"
+}), React.createElement("path", { d: "M10 14 21 3" }), React.createElement("path", {
+  d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
 }));
 const FileDown = p => React.createElement(Icon, p, React.createElement("path", {
   d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
@@ -421,6 +464,85 @@ const STATUS_STYLE = {
     labelAnim: ""
   }
 };
+const FILTER_TAGS = [
+  { id: "WORKSHOP", label: "WORKSHOP" },
+  { id: "BOOTH", label: "ออกร้าน" },
+  { id: "BOOTH_WORKSHOP", label: "ออกร้าน & WORKSHOP" },
+  { id: "LIVE", label: "LIVE SURGERY" },
+  { id: "VISIT", label: "VISIT MEETING" }
+];
+function normalizeJobTypeForMatch(jt) {
+  return String(jt || "").toUpperCase().replace(/\s+/g, " ").replace(/&/g, "+").trim();
+}
+function jobMatchesTag(job, tagId) {
+  const jt = normalizeJobTypeForMatch(job.jobType);
+  if (!jt) return false;
+  const hasWs = jt.includes("WORKSHOP");
+  const hasBooth = jt.includes("ออกร้าน");
+  const hasLive = jt.includes("LIVE") || jt.includes("WEBINAR");
+  const hasVisit = jt.includes("VISIT");
+  if (tagId === "WORKSHOP") return hasWs && !hasBooth;
+  if (tagId === "BOOTH") return hasBooth && !hasWs;
+  if (tagId === "BOOTH_WORKSHOP") return hasBooth && hasWs;
+  if (tagId === "LIVE") return hasLive;
+  if (tagId === "VISIT") return hasVisit;
+  return jt.includes(normalizeJobTypeForMatch(tagId));
+}
+function jobMatchesSearch(job, rawQuery) {
+  const q = String(rawQuery || "").trim().toLowerCase();
+  if (!q) return true;
+  const workersText = normalizeSubWorkers(job.subWorkers)
+    .map(g => g.workers.join(" "))
+    .join(" ");
+  const hay = [
+    job.name,
+    job.jobNumber ? "#" + job.jobNumber : "",
+    job.jobNumber,
+    job.venueName,
+    job.roomDetail,
+    job.representative,
+    job.jobType,
+    workersText
+  ].filter(Boolean).join(" ").toLowerCase();
+  return q.split(/\s+/).every(tok => hay.includes(tok));
+}
+function formatTimeClean(t) {
+  const s = String(t || "").trim();
+  if (!s || s === ":00" || s.startsWith(":")) return "";
+  return s;
+}
+function buildLineSummaryText(job) {
+  if (!job) return "";
+  const inst = (job.categories && job.categories.install) || {};
+  const lines = [];
+  lines.push(`📋 ${job.name || "ไม่ระบุชื่องาน"}`);
+  if (job.jobType) lines.push(`🏷 ประเภท: ${job.jobType}`);
+  if (job.date) lines.push(`📅 วันที่จัดงาน: ${fmtDate(job.date)}`);
+  if (job.venueName) {
+    lines.push(`📍 สถานที่: ${job.venueName}${job.roomDetail ? " · " + job.roomDetail : ""}`);
+    const mapLink = job.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.venueName)}`;
+    lines.push(`🗺 แผนที่: ${mapLink}`);
+  }
+  if (job.representative) lines.push(`👤 ผู้แทน: ${job.representative}`);
+  const swLines = formatSubWorkersLines(job.subWorkers);
+  if (swLines.length > 0) {
+    lines.push("👥 ลูกงาน:");
+    swLines.forEach(l => lines.push(`  - ${l}`));
+  }
+  const it = formatTimeClean(inst.installTime);
+  const ut = formatTimeClean(inst.uninstallTime);
+  if (inst.installDate) lines.push(`🔧 ติดตั้ง: ${fmtDate(inst.installDate)}${it ? " เวลา " + it : ""}`);
+  if (inst.useUntilDate) lines.push(`⏳ ใช้งานถึง: ${fmtDate(inst.useUntilDate)}`);
+  if (inst.uninstallDate) lines.push(`↩ ถอนการติดตั้ง: ${fmtDate(inst.uninstallDate)}${ut ? " เวลา " + ut : ""}`);
+  const prepList = Array.isArray(job.prepItems) ? job.prepItems : [];
+  if (prepList.length > 0) {
+    lines.push("📦 ของที่ต้องจัดเตรียม:");
+    prepList.forEach(p => { if (p.note) lines.push(`  ${p.note}`); });
+  }
+  const doneCount = Object.keys(STAGES).filter(k => job.categories[k].entries.length > 0).length;
+  lines.push(`✅ สถานะรูปภาพ: ${doneCount}/3 ขั้นตอน`);
+  return lines.join("\n");
+}
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
@@ -1259,63 +1381,142 @@ function ActivityLogView({
   logs,
   loading,
   jobName,
+  jobs,
   onRefresh,
   onShowAll,
+  onOpenJob,
   onPhoto
 }) {
+  const [logSearch, setLogSearch] = useState("");
+  const [logType, setLogType] = useState("all");
+
+  const logTypes = [
+    { id: "all", label: "ทั้งหมด" },
+    { id: "photo", label: "ลงรูป" },
+    { id: "job", label: "สร้าง/แก้ไขงาน" },
+    { id: "prep", label: "เตรียมของ" },
+    { id: "delete", label: "ลบ" }
+  ];
+
+  function matchesType(log) {
+    const a = String(log.action || "");
+    if (logType === "all") return true;
+    if (logType === "photo") return a.includes("ลงรูป") || a.includes("ภาพปก");
+    if (logType === "job") return a.includes("สร้างงาน") || a.includes("แก้ไข");
+    if (logType === "prep") return a.includes("เตรียมของ");
+    if (logType === "delete") return a.includes("ลบ");
+    return true;
+  }
+
+  function actionBadgeClass(action) {
+    const a = String(action || "");
+    if (a.includes("ลบ")) return "bg-red-50 text-red-700 border-red-200";
+    if (a.includes("สร้าง")) return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    if (a.includes("ลงรูป") || a.includes("ภาพปก")) return "bg-blue-50 text-blue-700 border-blue-200";
+    if (a.includes("เตรียม")) return "bg-amber-50 text-amber-700 border-amber-200";
+    return "bg-stone-100 text-stone-700 border-stone-200";
+  }
+
+  const q = logSearch.trim().toLowerCase();
+  const filtered = logs.filter(log => {
+    if (!matchesType(log)) return false;
+    if (!q) return true;
+    const hay = [log.actor, log.action, log.jobName, log.jobNumber, log.stage, log.detail].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+
+  const jobMap = new Map((jobs || []).map(j => [j.id, j]));
+
   return React.createElement("div", {
-    className: "flex-1 p-4 space-y-3"
+    className: "flex-1 p-4 space-y-3 pb-24"
   }, React.createElement("div", {
     className: "flex items-center gap-2"
   }, React.createElement("div", {
-    className: "flex-1 min-w-0 text-sm text-stone-500 truncate"
-  }, jobName ? `เฉพาะงาน: ${jobName}` : "ล่าสุดอยู่บนสุด"), jobName && React.createElement("button", {
-    onClick: onShowAll,
-    className: "text-xs text-[#074089] underline shrink-0"
-  }, "ดูทุกงาน"), React.createElement("button", {
+    className: "relative flex-1"
+  }, React.createElement(Search, {
+    className: "w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"
+  }), React.createElement("input", {
+    type: "text",
+    value: logSearch,
+    onChange: e => setLogSearch(e.target.value),
+    placeholder: "ค้นหาชื่อคน / ชื่องาน / รายละเอียด...",
+    className: "w-full pl-9 pr-8 py-2 text-sm bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+  }), logSearch && React.createElement("button", {
+    type: "button",
+    onClick: () => setLogSearch(""),
+    className: "absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+  }, React.createElement(XIcon, { className: "w-4 h-4" }))), React.createElement("button", {
+    type: "button",
     onClick: onRefresh,
     disabled: loading,
-    className: "text-xs border border-stone-300 rounded-lg px-2.5 py-1 text-stone-600 bg-white shrink-0 disabled:opacity-40"
-  }, "รีเฟรช")), loading && React.createElement("div", {
+    className: "p-2 border border-stone-200 rounded-xl text-stone-600 bg-white hover:bg-stone-50 shrink-0 disabled:opacity-40",
+    "aria-label": "รีเฟรชประวัติ"
+  }, React.createElement(RefreshCw, {
+    className: `w-4 h-4 ${loading ? "animate-spin" : ""}`
+  }))), jobName && React.createElement("div", {
+    className: "flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs text-[#074089]"
+  }, React.createElement("span", { className: "truncate font-medium" }, `กำลังดูเฉพาะงาน: ${jobName}`), React.createElement("button", {
+    onClick: onShowAll,
+    className: "font-semibold underline shrink-0 ml-2"
+  }, "ดูทั้งหมด")), React.createElement("div", {
+    className: "flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+  }, logTypes.map(t => React.createElement("button", {
+    key: t.id,
+    type: "button",
+    onClick: () => setLogType(t.id),
+    className: `px-3 py-1 rounded-full text-xs font-medium shrink-0 border transition-colors ${logType === t.id ? "bg-[#074089] text-white border-[#074089]" : "bg-white text-stone-600 border-stone-200 hover:bg-stone-50"}`
+  }, t.label))), loading && React.createElement("div", {
     className: "flex items-center justify-center gap-2 text-stone-400 text-sm py-10"
   }, React.createElement(Loader2, {
     className: "w-4 h-4 animate-spin"
-  }), "กำลังโหลดประวัติ..."), !loading && logs.length === 0 && React.createElement("div", {
-    className: "text-center text-stone-400 text-sm py-16"
-  }, "ยังไม่มีประวัติการใช้งาน"), !loading && logs.map((log, i) => React.createElement("div", {
-    key: i,
-    className: "bg-white border border-stone-200 rounded-2xl p-2.5 flex gap-3 shadow-sm"
-  }, log.photo ? React.createElement("button", {
-    onClick: () => onPhoto(log.photo),
-    className: "w-12 h-12 shrink-0 rounded-lg overflow-hidden bg-stone-100",
-    "aria-label": "ดูรูปเต็มจอ"
-  }, React.createElement("img", {
-    src: log.photo,
-    alt: "",
-    className: "w-full h-full object-cover"
-  })) : React.createElement("div", {
-    className: "w-12 h-12 shrink-0 rounded-lg bg-stone-100 flex items-center justify-center text-stone-400"
-  }, React.createElement(History, {
-    className: "w-5 h-5"
-  })), React.createElement("div", {
-    className: "flex-1 min-w-0 text-sm"
-  }, React.createElement("div", {
-    className: "text-stone-800"
-  }, React.createElement("span", {
-    className: "font-semibold"
-  }, log.actor), " ", log.action, log.stage ? ` · ${log.stage}` : ""), !jobName && (log.jobName || log.jobNumber) && React.createElement("div", {
-    className: "text-xs text-stone-500 truncate"
-  }, log.jobNumber ? `#${log.jobNumber} ` : "", log.jobName), log.detail && React.createElement("div", {
-    className: "text-xs text-stone-600 whitespace-pre-wrap mt-0.5"
-  }, log.detail), React.createElement("div", {
-    className: "text-[11px] font-mono text-stone-400 mt-0.5"
-  }, fmtTimestamp(log.timestamp))))));
+  }), "กำลังโหลดประวัติ..."), !loading && filtered.length === 0 && React.createElement("div", {
+    className: "text-center text-stone-400 text-sm py-16 bg-white rounded-2xl border border-stone-200"
+  }, "ไม่พบประวัติที่ตรงกับเงื่อนไข"), !loading && filtered.map((log, i) => {
+    const targetJob = log.jobId ? jobMap.get(log.jobId) : null;
+    const canJump = Boolean(targetJob && onOpenJob);
+    return React.createElement("div", {
+      key: i,
+      onClick: canJump ? () => onOpenJob(targetJob.id) : undefined,
+      className: `bg-white border border-stone-200 rounded-2xl p-3 flex gap-3 shadow-sm transition-all ${canJump ? "cursor-pointer hover:border-[#074089]/40 hover:shadow-md active:scale-[0.99]" : ""}`
+    }, log.photo ? React.createElement("button", {
+      type: "button",
+      onClick: e => {
+        e.stopPropagation();
+        onPhoto(log.photo, log.detail || "", log.timestamp, log.actor);
+      },
+      className: "w-14 h-14 shrink-0 rounded-xl overflow-hidden bg-stone-100 border border-stone-200",
+      "aria-label": "ดูรูปเต็มจอ"
+    }, React.createElement("img", {
+      src: log.photo,
+      alt: "",
+      className: "w-full h-full object-cover"
+    })) : React.createElement("div", {
+      className: "w-14 h-14 shrink-0 rounded-xl bg-stone-100 flex items-center justify-center text-stone-400"
+    }, React.createElement(History, { className: "w-5 h-5" })), React.createElement("div", {
+      className: "flex-1 min-w-0 text-sm space-y-0.5"
+    }, React.createElement("div", {
+      className: "flex items-center flex-wrap gap-1.5"
+    }, React.createElement("span", {
+      className: "font-semibold text-stone-900"
+    }, log.actor || "ไม่ระบุชื่อ"), React.createElement("span", {
+      className: `text-[11px] font-medium px-2 py-0.5 rounded-full border ${actionBadgeClass(log.action)}`
+    }, log.action, log.stage ? ` · ${log.stage}` : "")), !jobName && (log.jobName || log.jobNumber) && React.createElement("div", {
+      className: "text-xs font-medium text-[#074089] truncate flex items-center gap-1"
+    }, log.jobNumber ? `#${log.jobNumber} ` : "", log.jobName || "งานที่ถูกลบไปแล้ว", canJump && React.createElement(ChevronRight, { className: "w-3.5 h-3.5 shrink-0" })), log.detail && React.createElement("div", {
+      className: "text-xs text-stone-600 whitespace-pre-wrap"
+    }, log.detail), React.createElement("div", {
+      className: "text-[11px] font-mono text-stone-400"
+    }, fmtTimestamp(log.timestamp))));
+  }));
 }
+
 function JobPdfReport({ job }) {
   if (!job) return null;
   const inst = (job.categories && job.categories.install) || {};
-  const installTimeText = inst.installTime && !inst.installTime.startsWith(":") ? ` เวลา ${inst.installTime}` : "";
-  const uninstallTimeText = inst.uninstallTime && !inst.uninstallTime.startsWith(":") ? ` เวลา ${inst.uninstallTime}` : "";
+  const cleanInstallTime = formatTimeClean(inst.installTime);
+  const cleanUninstallTime = formatTimeClean(inst.uninstallTime);
+  const installTimeText = cleanInstallTime ? ` เวลา ${cleanInstallTime}` : "";
+  const uninstallTimeText = cleanUninstallTime ? ` เวลา ${cleanUninstallTime}` : "";
   const venueText = [job.venueName, job.roomDetail].filter(Boolean).join(" · ") || "—";
   const subWorkerLines = formatSubWorkersLines(job.subWorkers);
   const prepList = Array.isArray(job.prepItems) ? job.prepItems : [];
@@ -1375,9 +1576,9 @@ function JobPdfReport({ job }) {
     className: "border-b border-stone-100 last:border-b-0 pb-1 last:pb-0"
   }, React.createElement("div", {
     className: "whitespace-pre-line text-stone-800"
-  }, p.note || "—"), p.timestamp && React.createElement("div", {
+  }, p.note || "—"), (p.timestamp || p.actor) && React.createElement("div", {
     className: "text-[10px] text-stone-400"
-  }, fmtTimestamp(p.timestamp))))) : React.createElement("div", {
+  }, [p.timestamp ? fmtTimestamp(p.timestamp) : "", p.actor ? "โดย " + p.actor : ""].filter(Boolean).join(" · "))))) : React.createElement("div", {
     className: "text-xs text-stone-400"
   }, "— ไม่มีรายการ —")), stageSections.map(sec => React.createElement("div", {
     key: sec.key,
@@ -1405,24 +1606,50 @@ function JobPdfReport({ job }) {
     className: "text-xs text-stone-400 pdf-avoid-break"
   }, "— ยังไม่มีภาพ —"))));
 }
+
 function SitePhotoLog() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
+
+  // Navigation: list | completed | calendar | log | newJob | editJob | jobDetail
   const [view, setView] = useState("list");
+  const [previousListView, setPreviousListView] = useState("list");
   const [activeJobId, setActiveJobId] = useState(null);
   const [activeStage, setActiveStage] = useState("sendOut");
+
+  // Forms
   const [form, setForm] = useState(EMPTY_FORM);
   const [editForm, setEditForm] = useState(EMPTY_FORM);
   const [pendingNote, setPendingNote] = useState("");
   const [pendingPrepNote, setPendingPrepNote] = useState("");
-  const [viewerPhoto, setViewerPhoto] = useState(null);
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
+
+  // Photo lightbox state
+  const [viewerList, setViewerList] = useState([]);
+  const [viewerIndex, setViewerIndex] = useState(-1);
+
+  // Filters & Search (hideCompleted defaults to TRUE so finished jobs are hidden on startup)
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTags, setSelectedTags] = useState([]);
   const [filterYear, setFilterYear] = useState("");
   const [filterMonth, setFilterMonth] = useState("");
-  const [hideCompleted, setHideCompleted] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("all"); // all | urgent | active
+  const [hideCompleted, setHideCompleted] = useState(true);
+  const [sortBy, setSortBy] = useState("dateAsc"); // dateAsc | dateDesc | nameAsc | missingFirst
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  // Archive (completed jobs) filters
+  const [archiveSearch, setArchiveSearch] = useState("");
+  const [archiveTags, setArchiveTags] = useState([]);
+  const [archiveYear, setArchiveYear] = useState("");
+  const [archiveMonth, setArchiveMonth] = useState("");
+
+  // Misc modals / states
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
   const [calendarMonthIdx, setCalendarMonthIdx] = useState(new Date().getMonth());
@@ -1433,26 +1660,36 @@ function SitePhotoLog() {
   const [logs, setLogs] = useState([]);
   const [logsLoading, setLogsLoading] = useState(false);
   const [logJobId, setLogJobId] = useState(null);
+
   const fileInputRef = useRef(null);
   const newJobCoverInputRef = useRef(null);
   const coverEditInputRef = useRef(null);
   const deleteResetTimer = useRef(null);
-  const refreshJobs = useCallback(async () => {
+
+  const refreshJobs = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setRefreshing(true);
     try {
       const data = await apiList();
       setJobs(Array.isArray(data) ? data : []);
+      setLastSyncedAt(new Date().toISOString());
       setError(null);
     } catch (err) {
       console.error("[APP ERROR]", err);
       setError("โหลดข้อมูลจาก Google Sheets ไม่สำเร็จ: " + (err && err.message ? err.message : "ลองอีกครั้ง"));
+    } finally {
+      if (showSpinner) setRefreshing(false);
     }
   }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const data = await apiList();
-        if (!cancelled) setJobs(Array.isArray(data) ? data : []);
+        if (!cancelled) {
+          setJobs(Array.isArray(data) ? data : []);
+          setLastSyncedAt(new Date().toISOString());
+        }
       } catch (err) {
         console.error("[APP ERROR]", err);
         if (!cancelled) setError("โหลดข้อมูลจาก Google Sheets ไม่สำเร็จ: " + (err && err.message ? err.message : "ลองรีเฟรชหน้า"));
@@ -1460,43 +1697,92 @@ function SitePhotoLog() {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
+
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2200);
+    const t = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(t);
   }, [toast]);
+
   useEffect(() => {
     return () => {
       if (deleteResetTimer.current) clearTimeout(deleteResetTimer.current);
     };
   }, []);
-  function setF(key, value) {
-    setForm(prev => ({
-      ...prev,
-      [key]: value
-    }));
+
+  function setF(key, value) { setForm(prev => ({ ...prev, [key]: value })); }
+  function setEF(key, value) { setEditForm(prev => ({ ...prev, [key]: value })); }
+
+  function openSinglePhoto(photo, note, timestamp, photoActor) {
+    if (!photo) return;
+    setViewerList([{ photo, note: note || "", timestamp: timestamp || "", actor: photoActor || "" }]);
+    setViewerIndex(0);
   }
-  function setEF(key, value) {
-    setEditForm(prev => ({
-      ...prev,
-      [key]: value
-    }));
+  function openStagePhotos(entries, startIndex) {
+    const valid = (entries || []).filter(e => e.photo);
+    if (valid.length === 0) return;
+    setViewerList(valid);
+    setViewerIndex(Math.max(0, Math.min(startIndex, valid.length - 1)));
   }
+  function closePhotoViewer() {
+    setViewerList([]);
+    setViewerIndex(-1);
+  }
+
+  function toggleTag(list, setList, tagId) {
+    setList(prev => prev.includes(tagId) ? prev.filter(x => x !== tagId) : [...prev, tagId]);
+  }
+
+  function clearMainFilters() {
+    setSearchQuery("");
+    setSelectedTags([]);
+    setFilterYear("");
+    setFilterMonth("");
+    setStatusFilter("all");
+    setHideCompleted(true);
+    setSortBy("dateAsc");
+  }
+
+  function clearArchiveFilters() {
+    setArchiveSearch("");
+    setArchiveTags([]);
+    setArchiveYear("");
+    setArchiveMonth("");
+  }
+
+  async function copyJobSummary(job) {
+    const text = buildLineSummaryText(job);
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast("คัดลอกสรุปงานแล้ว (วางใน LINE ได้เลย)");
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        setToast("คัดลอกสรุปงานแล้ว (วางใน LINE ได้เลย)");
+      } catch (err) {
+        setError("คัดลอกไม่สำเร็จ");
+      }
+      document.body.removeChild(ta);
+    }
+  }
+
   async function createJob() {
     if (!form.name.trim()) return;
     const job = emptyJob(form);
     setSaving(true);
     setError(null);
     try {
-      await apiPost({
-        action: "createJob",
-        job
-      });
+      await apiPost({ action: "createJob", job });
       setForm(EMPTY_FORM);
+      setPreviousListView("list");
       setActiveJobId(job.id);
       setActiveStage("sendOut");
       setView("jobDetail");
@@ -1509,12 +1795,14 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   function chooseActor(name) {
     if (!name) return;
     saveCurrentActor(name);
     setActor(name);
     setShowActorPicker(false);
   }
+
   async function loadLogs() {
     setLogsLoading(true);
     try {
@@ -1527,24 +1815,33 @@ function SitePhotoLog() {
       setLogsLoading(false);
     }
   }
-  // jobId = null คือดูประวัติทุกงาน, ใส่ jobId คือดูเฉพาะงานนั้น
+
   function openLog(jobId) {
     setLogJobId(jobId || null);
     setDeleteConfirm(false);
     setView("log");
     loadLogs();
   }
-  function openJob(id) {
+
+  function openJob(id, sourceView) {
+    if (sourceView) {
+      setPreviousListView(sourceView);
+    } else if (["list", "completed", "calendar", "log"].includes(view)) {
+      setPreviousListView(view);
+    }
     setActiveJobId(id);
     setActiveStage("sendOut");
     setDeleteConfirm(false);
     setView("jobDetail");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  function backToList() {
+
+  function backFromDetail() {
     setDeleteConfirm(false);
     if (deleteResetTimer.current) clearTimeout(deleteResetTimer.current);
-    setView("list");
+    setView(["list", "completed", "calendar", "log"].includes(previousListView) ? previousListView : "list");
   }
+
   function goPrevMonth() {
     setCalendarSelectedDate("");
     if (calendarMonthIdx === 0) {
@@ -1563,8 +1860,16 @@ function SitePhotoLog() {
       setCalendarMonthIdx(m => m + 1);
     }
   }
-  async function handlePrintJobPdf() {
-    if (!activeJob) return;
+
+  async function handlePrintJobPdf(jobOverride) {
+    const targetJob = jobOverride || activeJob;
+    if (!targetJob) return;
+    if (jobOverride && jobOverride.id !== activeJobId) {
+      setActiveJobId(jobOverride.id);
+      setView("jobDetail");
+      setTimeout(() => { handlePrintJobPdf(); }, 350);
+      return;
+    }
     const area = document.getElementById("job-pdf-print-area");
     if (area) {
       const imgs = Array.from(area.querySelectorAll("img"));
@@ -1581,10 +1886,11 @@ function SitePhotoLog() {
       }
     }
     const prevTitle = document.title;
-    document.title = (activeJob.name || "ใบสรุปงาน").replace(/[\\/:*?"<>|]/g, "_");
+    document.title = (targetJob.name || "ใบสรุปงาน").replace(/[\\/:*?"<>|]/g, "_");
     window.print();
     setTimeout(() => { document.title = prevTitle; }, 500);
   }
+
   function openEditJob() {
     const job = jobs.find(j => j.id === activeJobId);
     if (!job) return;
@@ -1606,6 +1912,7 @@ function SitePhotoLog() {
     });
     setView("editJob");
   }
+
   async function saveEditJob() {
     if (!editForm.name.trim()) return;
     setSaving(true);
@@ -1644,6 +1951,7 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   async function handlePhotoChosen(e) {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
@@ -1677,6 +1985,7 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   async function addPrepItem() {
     const text = pendingPrepNote.trim();
     if (!text || !activeJobId) return;
@@ -1697,6 +2006,7 @@ function SitePhotoLog() {
       });
       setPendingPrepNote("");
       await refreshJobs();
+      setToast("เพิ่มรายการเตรียมของแล้ว");
     } catch (err) {
       console.error("[APP ERROR]", err);
       setError("เพิ่มรายการไม่สำเร็จ ลองอีกครั้ง");
@@ -1704,14 +2014,12 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   async function deletePrepItem(entryId) {
     setSaving(true);
     setError(null);
     try {
-      await apiPost({
-        action: "deleteEntry",
-        entryId
-      });
+      await apiPost({ action: "deleteEntry", entryId });
       await refreshJobs();
     } catch (err) {
       console.error("[APP ERROR]", err);
@@ -1720,6 +2028,7 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   async function handleNewJobCoverChosen(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -1732,6 +2041,7 @@ function SitePhotoLog() {
       setError("เพิ่มรูปไม่สำเร็จ ลองอีกครั้ง");
     }
   }
+
   async function handleCoverEditChosen(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -1746,6 +2056,7 @@ function SitePhotoLog() {
         photoDataUrl: dataUrl
       });
       await refreshJobs();
+      setToast("อัปเดตภาพปกแล้ว");
     } catch (err) {
       console.error("[APP ERROR]", err);
       setError("เพิ่มรูปไม่สำเร็จ ลองอีกครั้ง");
@@ -1753,14 +2064,12 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   async function deleteEntry(entryId) {
     setSaving(true);
     setError(null);
     try {
-      await apiPost({
-        action: "deleteEntry",
-        entryId
-      });
+      await apiPost({ action: "deleteEntry", entryId });
       await refreshJobs();
     } catch (err) {
       console.error("[APP ERROR]", err);
@@ -1769,6 +2078,7 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   function requestDeleteJob() {
     if (deleteConfirm) {
       if (deleteResetTimer.current) clearTimeout(deleteResetTimer.current);
@@ -1778,14 +2088,12 @@ function SitePhotoLog() {
     setDeleteConfirm(true);
     deleteResetTimer.current = setTimeout(() => setDeleteConfirm(false), 4000);
   }
+
   async function doDeleteJob() {
     setSaving(true);
     setError(null);
     try {
-      await apiPost({
-        action: "deleteJob",
-        jobId: activeJobId
-      });
+      await apiPost({ action: "deleteJob", jobId: activeJobId });
       setDeleteConfirm(false);
       setActiveJobId(null);
       setView("list");
@@ -1798,6 +2106,7 @@ function SitePhotoLog() {
       setSaving(false);
     }
   }
+
   const activeJob = jobs.find(j => j.id === activeJobId);
   const savedVenues = Array.from(
     jobs.reduce((acc, j) => {
@@ -1807,26 +2116,157 @@ function SitePhotoLog() {
       return acc;
     }, new Map()).values()
   );
+
+  // Summary counts
+  const completedJobs = jobs.filter(j => computeStatus(j) === "green");
+  const activeJobs = jobs.filter(j => computeStatus(j) !== "green");
+  const urgentCount = activeJobs.filter(j => {
+    const s = computeStatus(j);
+    return s === "orange" || s === "red";
+  }).length;
+  const completedCount = completedJobs.length;
   const allGroupKeys = jobs.map(j => monthGroupKey(j.date));
   const filterYearOptions = Array.from(new Set(allGroupKeys.filter(k => k !== "9999-99").map(k => k.split("-")[0]))).sort((a, b) => b.localeCompare(a));
-  const completedCount = jobs.filter(j => computeStatus(j) === "green").length;
-  const groups = {};
-  jobs
-    .filter(j => {
-      if (hideCompleted && computeStatus(j) === "green") return false;
-      if (!filterYear && !filterMonth) return true;
+
+  // Filter active/main list
+  const mainFilteredJobs = jobs.filter(j => {
+    const st = computeStatus(j);
+    if (statusFilter === "urgent" && st !== "orange" && st !== "red") return false;
+    if (statusFilter === "active" && st === "green") return false;
+    if (statusFilter === "all" && hideCompleted && st === "green") return false;
+    if (!jobMatchesSearch(j, searchQuery)) return false;
+    if (selectedTags.length > 0 && !selectedTags.some(t => jobMatchesTag(j, t))) return false;
+    if (filterYear || filterMonth) {
       const key = monthGroupKey(j.date);
       const parts = key.split("-");
       if (filterYear && parts[0] !== filterYear) return false;
       if (filterMonth && parts[1] !== filterMonth) return false;
-      return true;
-    })
-    .forEach(j => {
-      const key = monthGroupKey(j.date);
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(j);
+    }
+    return true;
+  });
+
+  const groups = {};
+  mainFilteredJobs.forEach(j => {
+    const key = monthGroupKey(j.date);
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(j);
+  });
+  const sortedKeys = Object.keys(groups).sort((a, b) => sortBy === "dateDesc" ? b.localeCompare(a) : a.localeCompare(b));
+  sortedKeys.forEach(k => {
+    groups[k].sort((a, b) => {
+      if (sortBy === "dateDesc") return (b.date || "").localeCompare(a.date || "");
+      if (sortBy === "nameAsc") return String(a.name || "").localeCompare(String(b.name || ""), "th");
+      if (sortBy === "missingFirst") return missingStages(b).length - missingStages(a).length;
+      return (a.date || "9999").localeCompare(b.date || "9999");
     });
-  const sortedKeys = Object.keys(groups).sort();
+  });
+
+  const hasAnyMainFilter = Boolean(searchQuery.trim() || selectedTags.length > 0 || filterYear || filterMonth || statusFilter !== "all" || !hideCompleted || sortBy !== "dateAsc");
+
+  // Filter archive (completed jobs) — sorted NEWEST first so reviewing past events is instant
+  const archiveFilteredJobs = completedJobs.filter(j => {
+    if (!jobMatchesSearch(j, archiveSearch)) return false;
+    if (archiveTags.length > 0 && !archiveTags.some(t => jobMatchesTag(j, t))) return false;
+    if (archiveYear || archiveMonth) {
+      const key = monthGroupKey(j.date);
+      const parts = key.split("-");
+      if (archiveYear && parts[0] !== archiveYear) return false;
+      if (archiveMonth && parts[1] !== archiveMonth) return false;
+    }
+    return true;
+  });
+  const archiveGroups = {};
+  archiveFilteredJobs.forEach(j => {
+    const key = monthGroupKey(j.date);
+    if (!archiveGroups[key]) archiveGroups[key] = [];
+    archiveGroups[key].push(j);
+  });
+  const sortedArchiveKeys = Object.keys(archiveGroups).sort((a, b) => b.localeCompare(a));
+  sortedArchiveKeys.forEach(k => archiveGroups[k].sort((a, b) => (b.date || "").localeCompare(a.date || "")));
+  const hasAnyArchiveFilter = Boolean(archiveSearch.trim() || archiveTags.length > 0 || archiveYear || archiveMonth);
+
+  // Reusable job card component
+  function renderJobCard(job, sourceView, showPdfQuickBtn) {
+    const status = computeStatus(job);
+    const style = STATUS_STYLE[status];
+    const missing = missingStages(job);
+    const countdown = installCountdown(job);
+    const doneStages = Object.keys(STAGES).filter(k => job.categories[k].entries.length > 0).length;
+    const progressPct = Math.round((doneStages / 3) * 100);
+    const barColor = doneStages === 3 ? "bg-emerald-500" : doneStages === 2 ? "bg-blue-600" : doneStages === 1 ? "bg-amber-500" : "bg-stone-300";
+
+    return React.createElement("div", {
+      key: job.id,
+      onClick: () => openJob(job.id, sourceView),
+      className: `w-full text-left border rounded-2xl p-3.5 shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-[0.995] ${style.card}`
+    }, React.createElement("div", {
+      className: "flex gap-3"
+    }, job.coverPhoto ? React.createElement("img", {
+      src: job.coverPhoto,
+      alt: "",
+      className: "w-16 h-16 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm bg-white"
+    }) : React.createElement("div", {
+      className: "w-16 h-16 rounded-xl shrink-0 bg-stone-100 border border-stone-200/80 flex items-center justify-center text-stone-300"
+    }, React.createElement(Camera, { className: "w-6 h-6" })), React.createElement("div", {
+      className: "flex-1 min-w-0"
+    }, React.createElement("div", {
+      className: "flex items-start justify-between gap-2"
+    }, React.createElement("div", {
+      className: "font-semibold text-stone-900 leading-snug line-clamp-2"
+    }, job.name), style.label && React.createElement("span", {
+      className: `text-[10px] px-2 py-0.5 rounded-full shrink-0 font-semibold ${style.labelClass} ${style.labelAnim}`
+    }, status === "green" ? "✓ " : "", style.label)), React.createElement("div", {
+      className: "flex items-center flex-wrap gap-1.5 mt-1"
+    }, job.jobNumber && React.createElement("span", {
+      className: "text-[10px] font-mono font-semibold text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded"
+    }, `#${job.jobNumber}`), React.createElement("span", {
+      className: "text-xs font-medium text-stone-600"
+    }, fmtDate(job.date)), job.jobType && React.createElement("span", {
+      className: "text-[10px] font-semibold text-[#074089] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full"
+    }, job.jobType)), React.createElement("div", {
+      className: "text-xs text-stone-500 space-y-0.5 mt-1.5"
+    }, job.venueName && React.createElement("div", {
+      className: "flex items-center gap-1 truncate"
+    }, React.createElement(MapPin, { className: "w-3 h-3 shrink-0" }), React.createElement("span", { className: "truncate" }, job.venueName, job.roomDetail ? ` · ${job.roomDetail}` : "")), job.representative && React.createElement("div", {
+      className: "flex items-center gap-1 truncate"
+    }, React.createElement(User, { className: "w-3 h-3 shrink-0" }), React.createElement("span", { className: "truncate" }, job.representative)), hasSubWorkers(job) && React.createElement("div", {
+      className: "flex items-start gap-1 text-[11px]"
+    }, React.createElement(User, { className: "w-3 h-3 mt-0.5 shrink-0" }), React.createElement("div", { className: "space-y-0.5 truncate" }, formatSubWorkersLines(job.subWorkers).slice(0, 2).map((line, i) => React.createElement("div", { key: i, className: "truncate" }, (i === 0 ? "ลูกงาน: " : "") + line)), formatSubWorkersLines(job.subWorkers).length > 2 && React.createElement("div", { className: "text-stone-400" }, `+ อีก ${formatSubWorkersLines(job.subWorkers).length - 2} วัน`)))))), React.createElement("div", {
+      className: "mt-3 pt-2.5 border-t border-black/5 space-y-2"
+    }, React.createElement("div", {
+      className: "flex items-center justify-between gap-2"
+    }, React.createElement("div", {
+      className: "flex gap-1.5 flex-wrap"
+    }, Object.keys(STAGES).map(k => {
+      const n = job.categories[k].entries.length;
+      const done = n > 0;
+      const Ic = STAGES[k].icon;
+      return React.createElement("span", {
+        key: k,
+        className: `inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${done ? `${ACCENT_SOFT_BG[STAGES[k].accent]} border-current/20` : "bg-stone-50 text-stone-400 border-stone-200"}`
+      }, React.createElement(Ic, { className: "w-3 h-3" }), STAGES[k].label, done ? ` ${n}` : " —");
+    })), countdown && status !== "green" && React.createElement("span", {
+      className: "inline-flex items-center gap-1 text-[11px] font-semibold text-white bg-[#074089] rounded-full px-2.5 py-0.5 shrink-0"
+    }, React.createElement(Timer, { className: "w-3 h-3" }), countdown.days, "ว ", countdown.hours, "ชม."), showPdfQuickBtn && React.createElement("button", {
+      type: "button",
+      onClick: e => {
+        e.stopPropagation();
+        handlePrintJobPdf(job);
+      },
+      className: "inline-flex items-center gap-1 text-[11px] font-semibold text-[#074089] bg-white border border-blue-200 hover:bg-blue-50 rounded-full px-2.5 py-0.5 shrink-0"
+    }, React.createElement(FileDown, { className: "w-3 h-3" }), "PDF")), React.createElement("div", {
+      className: "flex items-center gap-2"
+    }, React.createElement("div", {
+      className: "flex-1 h-1.5 bg-stone-200/80 rounded-full overflow-hidden"
+    }, React.createElement("div", {
+      className: `h-full rounded-full transition-all ${barColor}`,
+      style: { width: `${progressPct}%` }
+    })), React.createElement("span", {
+      className: "text-[10px] font-medium text-stone-500 shrink-0"
+    }, doneStages === 3 ? "ครบ 3/3" : `คืบหน้า ${doneStages}/3`)), missing.length > 0 && status !== "green" && React.createElement("div", {
+      className: "text-[11px] text-stone-500"
+    }, "ยังขาด: ", React.createElement("span", { className: "font-medium text-stone-700" }, missing.map(k => STAGES[k].photoLabel).join(", ")))));
+  }
 
   // ===== ข้อมูลสำหรับมุมมองปฏิทิน =====
   const jobsByDate = {};
@@ -1845,42 +2285,18 @@ function SitePhotoLog() {
   const calMonthLabel = `${THAI_MONTHS[calendarMonthIdx]} ${calendarYear}`;
   const selectedDayJobs = calendarSelectedDate ? (jobsByDate[calendarSelectedDate] || []) : [];
 
-  // การ์ดแสดงงาน 1 ใบ สำหรับรายการใต้ปฏิทิน (แยกจากการ์ดในหน้ารายการหลัก
-  // เพื่อไม่ต้องแก้โค้ดหน้ารายการหลักที่ทำงานปกติดีอยู่แล้ว)
-  function renderCalendarJobCard(job) {
-    const status = computeStatus(job);
-    const style = STATUS_STYLE[status];
-    return React.createElement("button", {
-      key: job.id,
-      onClick: () => openJob(job.id),
-      className: `w-full text-left border rounded-2xl p-3 shadow-sm hover:shadow-md transition-all ${style.card}`
-    }, React.createElement("div", {
-      className: "font-medium text-stone-900"
-    }, job.name), (job.venueName || job.representative) && React.createElement("div", {
-      className: "text-xs text-stone-500 mt-1 flex flex-col gap-0.5"
-    }, job.venueName && React.createElement("span", {
-      className: "flex items-center gap-1"
-    }, React.createElement(MapPin, {
-      className: "w-3 h-3"
-    }), job.venueName), job.representative && React.createElement("span", {
-      className: "flex items-center gap-1"
-    }, React.createElement(User, {
-      className: "w-3 h-3"
-    }), job.representative)));
-  }
-
   const calendarNavHeaderEl = React.createElement("div", {
-    className: "flex items-center justify-between"
+    className: "flex items-center justify-between bg-white border border-stone-200 rounded-2xl p-1.5 shadow-sm"
   }, React.createElement("button", {
     onClick: goPrevMonth,
-    className: "w-9 h-9 rounded-full flex items-center justify-center text-lg text-stone-600 hover:bg-stone-100"
-  }, "‹"), React.createElement("button", {
+    className: "w-9 h-9 rounded-xl flex items-center justify-center text-stone-600 hover:bg-stone-100"
+  }, React.createElement(ChevronLeft, { className: "w-5 h-5" })), React.createElement("button", {
     onClick: () => setShowMonthPicker(v => !v),
-    className: "font-semibold text-stone-900 px-3 py-1 rounded-lg hover:bg-stone-100"
+    className: "font-semibold text-stone-900 px-3 py-1 rounded-lg hover:bg-stone-100 text-sm"
   }, calMonthLabel + " ▾"), React.createElement("button", {
     onClick: goNextMonth,
-    className: "w-9 h-9 rounded-full flex items-center justify-center text-lg text-stone-600 hover:bg-stone-100"
-  }, "›"));
+    className: "w-9 h-9 rounded-xl flex items-center justify-center text-stone-600 hover:bg-stone-100"
+  }, React.createElement(ChevronRight, { className: "w-5 h-5" })));
 
   const calendarYearOptions = [];
   for (let cy = calendarYear - 3; cy <= calendarYear + 3; cy++) calendarYearOptions.push(cy);
@@ -1888,34 +2304,20 @@ function SitePhotoLog() {
     className: "flex gap-2"
   }, React.createElement("select", {
     value: calendarMonthIdx,
-    onChange: e => {
-      setCalendarMonthIdx(Number(e.target.value));
-      setCalendarSelectedDate("");
-    },
-    className: "flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/50"
-  }, THAI_MONTHS.map((name, i) => React.createElement("option", {
-    key: i,
-    value: i
-  }, name))), React.createElement("select", {
+    onChange: e => { setCalendarMonthIdx(Number(e.target.value)); setCalendarSelectedDate(""); },
+    className: "flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+  }, THAI_MONTHS.map((name, i) => React.createElement("option", { key: i, value: i }, name))), React.createElement("select", {
     value: calendarYear,
-    onChange: e => {
-      setCalendarYear(Number(e.target.value));
-      setCalendarSelectedDate("");
-    },
-    className: "flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/50"
-  }, calendarYearOptions.map(cy => React.createElement("option", {
-    key: cy,
-    value: cy
-  }, cy))));
+    onChange: e => { setCalendarYear(Number(e.target.value)); setCalendarSelectedDate(""); },
+    className: "flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+  }, calendarYearOptions.map(cy => React.createElement("option", { key: cy, value: cy }, cy))));
 
   const calendarWeekdaysEl = React.createElement("div", {
-    className: "grid grid-cols-7 gap-1 text-center text-xs text-stone-400 font-medium"
-  }, ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"].map((d, i) => React.createElement("div", {
-    key: i
-  }, d)));
+    className: "grid grid-cols-7 gap-1 text-center text-xs text-stone-400 font-semibold"
+  }, ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"].map((d, i) => React.createElement("div", { key: i }, d)));
 
   const calendarGridEl = React.createElement("div", {
-    className: "grid grid-cols-7 gap-1"
+    className: "grid grid-cols-7 gap-1.5 bg-white p-2 rounded-2xl border border-stone-200 shadow-sm"
   }, calCells.map((d, i) => {
     if (d === null) return React.createElement("div", { key: "empty-" + i });
     const dateStr = `${calendarYear}-${String(calendarMonthIdx + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -1923,697 +2325,671 @@ function SitePhotoLog() {
     const isToday = dateStr === calTodayStr;
     const isSelected = dateStr === calendarSelectedDate;
     const hasJobs = dayJobs.length > 0;
-    let cellClass = "aspect-square rounded-xl flex flex-col items-center justify-center text-sm relative transition-colors ";
-    if (isSelected) {
-      cellClass += "bg-[#074089] text-white";
-    } else if (hasJobs) {
-      cellClass += "bg-blue-100 text-[#074089] font-semibold";
-    } else {
-      cellClass += "text-stone-700 hover:bg-stone-100";
-    }
-    if (isToday) {
-      cellClass += " ring-2 ring-[#074089] ring-inset";
-    }
+    const allDone = hasJobs && dayJobs.every(j => computeStatus(j) === "green");
+    const hasUrgent = hasJobs && dayJobs.some(j => { const s = computeStatus(j); return s === "orange" || s === "red"; });
+    let dotClass = isSelected ? "bg-white" : allDone ? "bg-emerald-500" : hasUrgent ? "bg-orange-500" : "bg-[#074089]";
+    let cellClass = "aspect-square rounded-xl flex flex-col items-center justify-center text-sm relative transition-all ";
+    if (isSelected) cellClass += "bg-[#074089] text-white font-semibold shadow-sm";
+    else if (hasJobs) cellClass += allDone ? "bg-emerald-50 text-emerald-800 font-semibold" : "bg-blue-50 text-[#074089] font-semibold";
+    else cellClass += "text-stone-700 hover:bg-stone-100";
+    if (isToday && !isSelected) cellClass += " ring-2 ring-[#074089] ring-inset";
     return React.createElement("button", {
       key: dateStr,
       onClick: () => setCalendarSelectedDate(isSelected ? "" : dateStr),
       className: cellClass
-    }, d, hasJobs && React.createElement("span", {
-      className: `w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? "bg-white" : "bg-[#074089]"}`
-    }));
+    }, d, hasJobs && React.createElement("div", {
+      className: "flex gap-0.5 mt-0.5"
+    }, dayJobs.slice(0, 3).map((_, idx) => React.createElement("span", {
+      key: idx,
+      className: `w-1.5 h-1.5 rounded-full ${dotClass}`
+    }))));
   }));
 
   const calendarSelectedSectionEl = calendarSelectedDate && React.createElement("div", {
-    className: "space-y-2.5 pt-2"
+    className: "space-y-2.5 pt-1"
   }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500"
+    className: "text-sm font-semibold text-stone-600"
   }, `${fmtDate(calendarSelectedDate)} (${selectedDayJobs.length} งาน)`), selectedDayJobs.length === 0 ? React.createElement("div", {
-    className: "text-center text-stone-400 text-sm py-6"
-  }, "ไม่มีงานวันนี้") : React.createElement("div", {
+    className: "text-center text-stone-400 text-sm py-8 bg-white rounded-2xl border border-stone-200"
+  }, "ไม่มีงานในวันนี้") : React.createElement("div", {
     className: "space-y-2.5"
-  }, selectedDayJobs.map(renderCalendarJobCard)));
+  }, selectedDayJobs.map(j => renderJobCard(j, "calendar", false))));
 
-  sortedKeys.forEach(k => groups[k].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999")));
   if (loading) {
     return React.createElement("div", {
-      className: "min-h-screen bg-stone-100 flex items-center justify-center"
+      className: "min-h-screen bg-slate-100 flex items-center justify-center p-4"
     }, React.createElement("div", {
-      className: "flex items-center gap-2 text-stone-500"
+      className: "bg-white rounded-2xl shadow-sm border border-stone-200 px-6 py-5 flex items-center gap-3 text-stone-600"
     }, React.createElement(Loader2, {
-      className: "w-5 h-5 animate-spin"
-    }), React.createElement("span", null, "กำลังโหลดข้อมูล...")));
+      className: "w-5 h-5 animate-spin text-[#074089]"
+    }), React.createElement("span", { className: "text-sm font-medium" }, "กำลังโหลดข้อมูลงาน...")));
   }
+
+  const showBottomNav = ["list", "completed", "calendar", "log"].includes(view);
+  const currentViewerItem = viewerIndex >= 0 && viewerIndex < viewerList.length ? viewerList[viewerIndex] : null;
+  const activeDetailInst = activeJob && activeJob.categories && activeJob.categories.install ? activeJob.categories.install : {};
+  const activeDetailInstallTime = formatTimeClean(activeDetailInst.installTime);
+  const activeDetailUninstallTime = formatTimeClean(activeDetailInst.uninstallTime);
+  const activeDoneCount = activeJob ? Object.keys(STAGES).filter(k => activeJob.categories[k].entries.length > 0).length : 0;
+
   return React.createElement(React.Fragment, null, view === "jobDetail" && activeJob && React.createElement(JobPdfReport, {
     job: activeJob
   }), React.createElement("div", {
-    className: "no-print min-h-screen bg-stone-100 text-stone-900 font-sans"
+    className: "no-print min-h-screen bg-slate-200/70 text-stone-900 font-sans"
   }, React.createElement("div", {
-    className: "max-w-md mx-auto min-h-screen bg-stone-50 shadow-sm flex flex-col relative"
-  }, React.createElement("div", {
-    className: "sticky top-0 z-10 bg-gradient-to-r from-[#074089] to-[#0a5aa8] text-stone-50 px-4 py-3 flex items-center gap-3 shadow-sm"
-  }, (view === "jobDetail" || view === "editJob" || view === "calendar" || view === "log") ? React.createElement("button", {
-    onClick: view === "editJob" || view === "log" && logJobId && activeJob ? () => setView("jobDetail") : backToList,
-    className: "p-1 -ml-1 rounded hover:bg-white/10",
+    className: "max-w-md mx-auto min-h-screen bg-slate-50 shadow-lg flex flex-col relative"
+  },
+  // ===== Top Header =====
+  React.createElement("div", {
+    className: "sticky top-0 z-20 bg-gradient-to-r from-[#074089] to-[#0b5ec2] text-white px-4 py-3 flex items-center gap-2.5 shadow-sm"
+  }, (view === "jobDetail" || view === "editJob" || view === "newJob" || (view === "log" && logJobId && activeJob)) ? React.createElement("button", {
+    onClick: view === "editJob" || (view === "log" && logJobId && activeJob) ? () => setView("jobDetail") : view === "newJob" ? () => { setForm(EMPTY_FORM); setView(previousListView === "completed" ? "list" : previousListView); } : backFromDetail,
+    className: "p-1.5 -ml-1.5 rounded-lg hover:bg-white/15 shrink-0",
     "aria-label": "กลับ"
-  }, React.createElement(ArrowLeft, {
-    className: "w-5 h-5"
-  })) : null, React.createElement("div", {
-    className: "flex-1 min-w-0"
-  }, view === "editJob" ? React.createElement("div", {
-    className: "text-sm font-semibold truncate"
-  }, "แก้ไขงาน") : view === "log" ? React.createElement("div", {
-    className: "text-sm font-semibold truncate"
-  }, "ประวัติการใช้งาน") : view === "calendar" ? React.createElement("div", {
-    className: "text-sm font-semibold truncate"
-  }, "ปฏิทินงาน") : view === "jobDetail" && activeJob ? React.createElement(React.Fragment, null, React.createElement("div", {
-    className: "text-sm font-semibold truncate"
-  }, activeJob.name), React.createElement("div", {
-    className: "text-xs text-stone-400 font-mono"
-  }, fmtDate(activeJob.date))) : React.createElement("div", {
-    className: "text-sm font-semibold tracking-tight"
-  }, "บันทึกภาพ ออกร้าน & Workshop")), saving && React.createElement(Loader2, {
-    className: "w-4 h-4 animate-spin text-stone-400"
-  }), view === "jobDetail" && activeJob && React.createElement("button", {
-    onClick: handlePrintJobPdf,
-    className: "flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold bg-white/15 text-white hover:bg-white/25 shrink-0 transition-colors",
-    "aria-label": "ดาวน์โหลด PDF"
-  }, React.createElement(FileDown, {
-    className: "w-3.5 h-3.5"
-  }), "PDF"), view === "jobDetail" && activeJob && React.createElement("button", {
-    onClick: () => openLog(activeJob.id),
-    className: "p-1.5 rounded-md text-stone-300 hover:bg-white/10 shrink-0",
-    "aria-label": "ประวัติของงานนี้"
-  }, React.createElement(History, {
-    className: "w-4 h-4"
-  })), view === "jobDetail" && activeJob && React.createElement("button", {
-    onClick: openEditJob,
-    className: "p-1.5 rounded-md text-stone-300 hover:bg-white/10 shrink-0",
-    "aria-label": "แก้ไขงาน"
-  }, React.createElement(Pencil, {
-    className: "w-4 h-4"
-  })), view === "jobDetail" && activeJob && React.createElement("button", {
-    onClick: requestDeleteJob,
-    className: `flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors shrink-0 ${deleteConfirm ? "bg-red-600 text-white" : "text-stone-300 hover:bg-white/10"}`,
-    "aria-label": "ลบงานนี้"
-  }, React.createElement(Trash2, {
-    className: "w-4 h-4"
-  }), deleteConfirm && React.createElement("span", null, "กดอีกครั้งเพื่อยืนยัน")), view === "list" && React.createElement("button", {
-    onClick: () => openLog(null),
-    className: "p-1.5 rounded-md text-stone-200 hover:bg-white/10 shrink-0",
-    "aria-label": "ประวัติการใช้งาน"
-  }, React.createElement(History, {
-    className: "w-5 h-5"
-  })), view === "list" && React.createElement("button", {
-    onClick: () => setView("calendar"),
-    className: "p-1.5 rounded-md text-stone-200 hover:bg-white/10 shrink-0 text-lg leading-none",
-    "aria-label": "ปฏิทินงาน"
-  }, "📅"), view === "list" && React.createElement("button", {
-    onClick: () => setView("newJob"),
-    className: "flex items-center gap-1 bg-white text-[#074089] hover:bg-blue-50 rounded-lg px-2.5 py-1.5 text-xs font-semibold shadow-sm shrink-0 transition-colors",
+  }, React.createElement(ArrowLeft, { className: "w-5 h-5" })) : null,
+  React.createElement("div", { className: "flex-1 min-w-0" },
+    view === "newJob" ? React.createElement("div", { className: "text-base font-semibold truncate" }, "เพิ่มงานใหม่")
+    : view === "editJob" ? React.createElement("div", { className: "text-base font-semibold truncate" }, "แก้ไขรายละเอียดงาน")
+    : view === "completed" ? React.createElement(React.Fragment, null, React.createElement("div", { className: "text-base font-semibold truncate" }, "งานที่เสร็จแล้ว (ย้อนหลัง)"), React.createElement("div", { className: "text-[11px] text-blue-100" }, `ทั้งหมด ${completedCount} งาน · เรียงจากล่าสุด`))
+    : view === "log" ? React.createElement("div", { className: "text-base font-semibold truncate" }, "ประวัติการใช้งาน")
+    : view === "calendar" ? React.createElement("div", { className: "text-base font-semibold truncate" }, "ปฏิทินงาน")
+    : view === "jobDetail" && activeJob ? React.createElement(React.Fragment, null, React.createElement("div", { className: "text-sm font-semibold truncate" }, activeJob.name), React.createElement("div", { className: "text-[11px] text-blue-100 font-mono" }, `${activeJob.jobNumber ? "#" + activeJob.jobNumber + " · " : ""}${fmtDate(activeJob.date)}`))
+    : React.createElement(React.Fragment, null, React.createElement("div", { className: "text-sm font-bold tracking-tight truncate" }, "บันทึกภาพ ออกร้าน & Workshop"), React.createElement("div", { className: "text-[10px] text-blue-100 truncate" }, lastSyncedAt ? `อัปเดตล่าสุด ${fmtTimestamp(lastSyncedAt)}` : "พร้อมใช้งาน"))
+  ),
+  saving && React.createElement(Loader2, { className: "w-4 h-4 animate-spin text-blue-100 shrink-0" }),
+  (view === "list" || view === "completed") && React.createElement("button", {
+    onClick: () => refreshJobs(true),
+    disabled: refreshing,
+    className: "p-1.5 rounded-lg text-blue-100 hover:bg-white/15 shrink-0 disabled:opacity-50",
+    "aria-label": "รีเฟรชข้อมูล"
+  }, React.createElement(RefreshCw, { className: `w-4 h-4 ${refreshing ? "animate-spin" : ""}` })),
+  (view === "list" || view === "completed") && React.createElement("button", {
+    onClick: () => { setPreviousListView(view); setView("newJob"); },
+    className: "flex items-center gap-1 bg-white text-[#074089] hover:bg-blue-50 rounded-lg px-2.5 py-1.5 text-xs font-bold shadow-sm shrink-0 transition-colors",
     "aria-label": "เพิ่มงานใหม่"
-  }, React.createElement(Plus, {
-    className: "w-3.5 h-3.5"
-  }), "เพิ่มงานใหม่")), error && React.createElement("div", {
-    className: "flex items-center gap-2 px-4 py-2 bg-red-50 text-red-700 text-sm border-b border-red-100"
-  }, React.createElement(AlertCircle, {
-    className: "w-4 h-4 shrink-0"
-  }), error), view === "list" && React.createElement("div", {
-    className: "flex-1 p-4 space-y-5"
-  }, jobs.length === 0 && React.createElement("div", {
-    className: "text-center text-stone-400 text-sm py-16"
-  }, "ยังไม่มีงานที่บันทึกไว้", React.createElement("br", null), "กด \"+ เพิ่มงานใหม่\" ด้านบนขวาเพื่อเพิ่มงานแรก"), jobs.length > 0 && React.createElement("div", {
-    className: "flex gap-2"
-  }, React.createElement("select", {
-    value: filterYear,
-    onChange: e => setFilterYear(e.target.value),
-    className: "flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/50"
-  }, React.createElement("option", {
-    value: ""
-  }, "ทุกปี"), filterYearOptions.map(y => React.createElement("option", {
-    key: y,
-    value: y
-  }, y))), React.createElement("select", {
-    value: filterMonth,
-    onChange: e => setFilterMonth(e.target.value),
-    className: "flex-1 border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/50"
-  }, React.createElement("option", {
-    value: ""
-  }, "ทุกเดือน"), THAI_MONTHS.map((name, i) => React.createElement("option", {
-    key: i,
-    value: String(i + 1).padStart(2, "0")
-  }, name)))), jobs.length > 0 && completedCount > 0 && React.createElement("label", {
-    className: "flex items-center gap-2 text-sm text-stone-600 select-none cursor-pointer"
-  }, React.createElement("input", {
-    type: "checkbox",
-    checked: hideCompleted,
-    onChange: e => setHideCompleted(e.target.checked),
-    className: "w-4 h-4 rounded border-stone-300 text-[#074089] focus:ring-[#074089]/50"
-  }), `ซ่อนงานที่เสร็จสมบูรณ์แล้ว (${completedCount})`), jobs.length > 0 && sortedKeys.length === 0 && React.createElement("div", {
-    className: "text-center text-stone-400 text-sm py-10"
-  }, "ไม่มีงานตรงกับตัวกรองที่เลือก"), sortedKeys.map(key => React.createElement("div", {
-    key: key
-  }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500 mb-2 pb-1 border-b border-stone-200"
-  }, monthGroupLabel(groups[key][0].date)), React.createElement("div", {
-    className: "space-y-2.5"
-  }, groups[key].map(job => {
-    const status = computeStatus(job);
-    const style = STATUS_STYLE[status];
-    const missing = missingStages(job);
-    const countdown = installCountdown(job);
-    const counts = Object.keys(STAGES).map(k => ({
-      key: k,
-      n: job.categories[k].entries.length
-    }));
-    return React.createElement("button", {
-      key: job.id,
-      onClick: () => openJob(job.id),
-      className: `w-full text-left border rounded-2xl p-3.5 shadow-sm hover:shadow-md transition-all flex gap-3 ${style.card}`
-    }, job.coverPhoto && React.createElement("img", {
-      src: job.coverPhoto,
-      alt: "",
-      className: "w-16 h-16 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm"
-    }), React.createElement("div", {
-      className: "flex-1 min-w-0"
-    }, React.createElement("div", {
-      className: "flex items-start justify-between gap-2"
-    }, React.createElement("div", {
-      className: "font-medium text-stone-900"
-    }, job.name), style.label && React.createElement("span", {
-      className: `text-[11px] px-2.5 py-1 rounded-full shrink-0 font-medium ${style.labelClass} ${style.labelAnim}`
-    }, status === "green" ? "✨ " : "", style.label)), React.createElement("div", {
-      className: "text-xs font-mono text-stone-500 mt-0.5"
-    }, fmtDate(job.date)), React.createElement("div", {
-      className: "flex items-start justify-between gap-3 mt-1"
-    }, React.createElement("div", {
-      className: "flex-1 min-w-0"
-    }, (job.venueName || job.representative || job.jobType || hasSubWorkers(job)) && React.createElement("div", {
-      className: "text-xs text-stone-500 flex flex-col gap-0.5"
-    }, job.jobType && React.createElement("span", null, job.jobType), job.venueName && React.createElement("span", {
-      className: "flex items-center gap-1"
-    }, React.createElement(MapPin, {
-      className: "w-3 h-3"
-    }), job.venueName, job.roomDetail ? ` · ${job.roomDetail}` : ""), job.representative && React.createElement("span", {
-      className: "flex items-center gap-1"
-    }, React.createElement(User, {
-      className: "w-3 h-3"
-    }), job.representative), hasSubWorkers(job) && React.createElement("span", {
-      className: "flex items-start gap-1"
-    }, React.createElement(User, {
-      className: "w-3 h-3 mt-0.5 shrink-0"
-    }), React.createElement("div", {
-      className: "space-y-0.5"
-    }, formatSubWorkersLines(job.subWorkers).map((line, i) => React.createElement("div", {
-      key: i
-    }, (i === 0 ? "ลูกงาน: " : "") + line))))), React.createElement("div", {
-      className: "flex gap-1.5 mt-2 text-xs text-stone-500"
-    }, counts.map(({
-      key: k,
-      n
-    }) => {
-      const Ic = STAGES[k].icon;
-      return React.createElement("span", {
-        key: k,
-        className: `flex items-center gap-1 px-2 py-1 rounded-full font-medium ${ACCENT_SOFT_BG[STAGES[k].accent]}`
-      }, React.createElement(Ic, {
-        className: "w-3.5 h-3.5"
-      }), n);
-    }))), (countdown || missing.length > 0) && React.createElement("div", {
-      className: "flex flex-col items-end gap-1.5 shrink-0 text-right"
-    }, countdown && React.createElement("div", {
-      className: "flex items-center gap-1 text-sm font-semibold text-white bg-[#074089] rounded-full px-3 py-1.5 shadow-sm"
-    }, React.createElement(Timer, {
-      className: "w-4 h-4"
-    }), countdown.days, " วัน ", countdown.hours, " ชม."), missing.length > 0 && React.createElement("div", {
-      className: "text-xs text-stone-500"
-    }, React.createElement("div", {
-      className: "font-medium text-stone-600"
-    }, "ข้อมูลที่ยังไม่ครบ"), missing.map(k => React.createElement("div", {
-      key: k
-    }, "- ", STAGES[k].photoLabel)))))));
-  })))), React.createElement("div", {
-    className: "flex items-center gap-4 justify-center text-[11px] text-stone-400 pt-1 flex-wrap"
-  }, React.createElement("span", {
-    className: "flex items-center gap-1"
-  }, React.createElement("span", {
-    className: "w-2.5 h-2.5 rounded-full bg-white border border-stone-300"
-  }), "ยังไม่ถึงวันงาน"), React.createElement("span", {
-    className: "flex items-center gap-1"
-  }, React.createElement("span", {
-    className: "w-2.5 h-2.5 rounded-full bg-red-400"
-  }), "ใกล้ถึงวันงาน"), React.createElement("span", {
-    className: "flex items-center gap-1"
-  }, React.createElement("span", {
-    className: "w-2.5 h-2.5 rounded-full bg-orange-400"
-  }), "ถึงวันงานแล้ว"), React.createElement("span", {
-    className: "flex items-center gap-1"
-  }, React.createElement("span", {
-    className: "w-2.5 h-2.5 rounded-full bg-emerald-500"
-  }), "เสร็จสมบูรณ์")), React.createElement("p", {
-    className: "text-xs text-stone-400 text-center"
-  }, "ข้อมูลนี้ใช้ร่วมกันได้ทุกคนที่เปิดหน้านี้"), React.createElement("button", {
-    onClick: () => setShowActorPicker(true),
-    className: "block mx-auto text-xs text-[#074089] underline underline-offset-2"
-  }, actor ? `ใช้งานในชื่อ: ${actor} (เปลี่ยน)` : "เลือกชื่อผู้ใช้งาน")), view === "log" && React.createElement(ActivityLogView, {
+  }, React.createElement(Plus, { className: "w-3.5 h-3.5" }), "เพิ่มงาน"),
+  view === "jobDetail" && activeJob && React.createElement("button", {
+    onClick: () => handlePrintJobPdf(),
+    className: "flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold bg-white/15 text-white hover:bg-white/25 shrink-0",
+    "aria-label": "ดาวน์โหลด PDF"
+  }, React.createElement(FileDown, { className: "w-3.5 h-3.5" }), "PDF"),
+  view === "jobDetail" && activeJob && React.createElement("button", {
+    onClick: () => openLog(activeJob.id),
+    className: "p-1.5 rounded-lg text-blue-100 hover:bg-white/15 shrink-0",
+    "aria-label": "ประวัติของงานนี้"
+  }, React.createElement(History, { className: "w-4 h-4" })),
+  view === "jobDetail" && activeJob && React.createElement("button", {
+    onClick: openEditJob,
+    className: "p-1.5 rounded-lg text-blue-100 hover:bg-white/15 shrink-0",
+    "aria-label": "แก้ไขงาน"
+  }, React.createElement(Pencil, { className: "w-4 h-4" })),
+  view === "jobDetail" && activeJob && React.createElement("button", {
+    onClick: requestDeleteJob,
+    className: `flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors shrink-0 ${deleteConfirm ? "bg-red-600 text-white" : "text-blue-100 hover:bg-white/15"}`,
+    "aria-label": "ลบงานนี้"
+  }, React.createElement(Trash2, { className: "w-4 h-4" }), deleteConfirm && React.createElement("span", null, "ยืนยันลบ"))),
+
+  // ===== Error Banner =====
+  error && React.createElement("div", {
+    className: "flex items-center gap-2 px-4 py-2.5 bg-red-50 text-red-700 text-xs border-b border-red-200"
+  }, React.createElement(AlertCircle, { className: "w-4 h-4 shrink-0" }), React.createElement("span", { className: "flex-1" }, error), React.createElement("button", {
+    onClick: () => setError(null),
+    className: "text-red-500 hover:text-red-800"
+  }, React.createElement(XIcon, { className: "w-3.5 h-3.5" }))),
+
+  // ===== VIEW: LIST (Active Jobs by default) =====
+  view === "list" && React.createElement("div", {
+    className: "flex-1 p-3.5 space-y-3.5 pb-24"
+  },
+    // Quick summary dashboard cards
+    jobs.length > 0 && React.createElement("div", {
+      className: "grid grid-cols-3 gap-2"
+    }, React.createElement("button", {
+      type: "button",
+      onClick: () => { setStatusFilter("active"); setHideCompleted(true); },
+      className: `rounded-2xl p-2.5 text-left border transition-all ${statusFilter === "active" || (statusFilter === "all" && hideCompleted) ? "bg-white border-[#074089] shadow-sm ring-1 ring-[#074089]/20" : "bg-white border-stone-200 hover:border-stone-300"}`
+    }, React.createElement("div", { className: "text-[11px] font-medium text-stone-500" }, "ยังไม่เสร็จ"), React.createElement("div", { className: "text-xl font-bold text-[#074089] leading-tight mt-0.5" }, activeJobs.length)),
+    React.createElement("button", {
+      type: "button",
+      onClick: () => { setStatusFilter(s => s === "urgent" ? "all" : "urgent"); setHideCompleted(true); },
+      className: `rounded-2xl p-2.5 text-left border transition-all ${statusFilter === "urgent" ? "bg-orange-50 border-orange-400 shadow-sm ring-1 ring-orange-300" : "bg-white border-stone-200 hover:border-stone-300"}`
+    }, React.createElement("div", { className: "text-[11px] font-medium text-stone-500" }, "ใกล้/ถึงวันงาน"), React.createElement("div", { className: "text-xl font-bold text-orange-600 leading-tight mt-0.5" }, urgentCount)),
+    React.createElement("button", {
+      type: "button",
+      onClick: () => setView("completed"),
+      className: "rounded-2xl p-2.5 text-left border bg-emerald-50/60 border-emerald-200 hover:border-emerald-400 transition-all"
+    }, React.createElement("div", { className: "text-[11px] font-medium text-emerald-700 flex items-center justify-between" }, "เสร็จแล้ว", React.createElement(ChevronRight, { className: "w-3 h-3" })), React.createElement("div", { className: "text-xl font-bold text-emerald-700 leading-tight mt-0.5" }, completedCount))),
+
+    // Search + Filter Toggle Row
+    jobs.length > 0 && React.createElement("div", { className: "space-y-2" },
+      React.createElement("div", { className: "flex gap-2" },
+        React.createElement("div", { className: "relative flex-1" },
+          React.createElement(Search, { className: "w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" }),
+          React.createElement("input", {
+            type: "text",
+            value: searchQuery,
+            onChange: e => setSearchQuery(e.target.value),
+            placeholder: "ค้นหาชื่องาน สถานที่ ผู้แทน ลูกงาน...",
+            className: "w-full pl-9 pr-8 py-2.5 text-sm bg-white border border-stone-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+          }),
+          searchQuery && React.createElement("button", {
+            type: "button",
+            onClick: () => setSearchQuery(""),
+            className: "absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+          }, React.createElement(XIcon, { className: "w-4 h-4" }))
+        ),
+        React.createElement("button", {
+          type: "button",
+          onClick: () => setShowAdvancedFilters(v => !v),
+          className: `px-3 rounded-xl border text-xs font-semibold flex items-center gap-1 shrink-0 transition-colors ${showAdvancedFilters || filterYear || filterMonth || !hideCompleted || sortBy !== "dateAsc" ? "bg-[#074089] text-white border-[#074089]" : "bg-white text-stone-600 border-stone-200"}`
+        }, React.createElement(SlidersHorizontal, { className: "w-4 h-4" }), "ตัวกรอง")
+      ),
+
+      // Multi-select Tag Filter Chips
+      React.createElement("div", { className: "flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 items-center" },
+        FILTER_TAGS.map(tag => {
+          const active = selectedTags.includes(tag.id);
+          return React.createElement("button", {
+            key: tag.id,
+            type: "button",
+            onClick: () => toggleTag(selectedTags, setSelectedTags, tag.id),
+            className: `inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium shrink-0 border transition-all ${active ? "bg-[#074089] text-white border-[#074089] shadow-sm" : "bg-white text-stone-600 border-stone-200 hover:border-blue-300"}`
+          }, active && React.createElement(CheckIcon, { className: "w-3 h-3" }), tag.label);
+        }),
+        hasAnyMainFilter && React.createElement("button", {
+          type: "button",
+          onClick: clearMainFilters,
+          className: "text-xs font-medium text-red-600 px-2 py-1 shrink-0 hover:underline"
+        }, "ล้างตัวกรอง")
+      ),
+
+      // Advanced filter drawer
+      showAdvancedFilters && React.createElement("div", {
+        className: "bg-white border border-stone-200 rounded-2xl p-3 space-y-2.5 shadow-sm"
+      }, React.createElement("div", { className: "grid grid-cols-2 gap-2" },
+        React.createElement("select", {
+          value: filterYear,
+          onChange: e => setFilterYear(e.target.value),
+          className: "border border-stone-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+        }, React.createElement("option", { value: "" }, "ทุกปี"), filterYearOptions.map(y => React.createElement("option", { key: y, value: y }, y))),
+        React.createElement("select", {
+          value: filterMonth,
+          onChange: e => setFilterMonth(e.target.value),
+          className: "border border-stone-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+        }, React.createElement("option", { value: "" }, "ทุกเดือน"), THAI_MONTHS.map((name, i) => React.createElement("option", { key: i, value: String(i + 1).padStart(2, "0") }, name)))
+      ), React.createElement("select", {
+        value: sortBy,
+        onChange: e => setSortBy(e.target.value),
+        className: "w-full border border-stone-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+      }, React.createElement("option", { value: "dateAsc" }, "เรียงตาม: วันงานใกล้สุดก่อน"), React.createElement("option", { value: "dateDesc" }, "เรียงตาม: วันงานล่าสุดก่อน"), React.createElement("option", { value: "missingFirst" }, "เรียงตาม: งานที่ยังไม่ครบก่อน"), React.createElement("option", { value: "nameAsc" }, "เรียงตาม: ชื่องาน ก-ฮ")),
+      React.createElement("label", {
+        className: "flex items-center gap-2 text-xs text-stone-700 select-none cursor-pointer pt-0.5"
+      }, React.createElement("input", {
+        type: "checkbox",
+        checked: hideCompleted,
+        onChange: e => { setHideCompleted(e.target.checked); if (!e.target.checked) setStatusFilter("all"); },
+        className: "w-4 h-4 rounded border-stone-300 text-[#074089] focus:ring-[#074089]/50"
+      }), `ซ่อนงานที่เสร็จสมบูรณ์แล้ว (${completedCount} งาน)`))
+    ),
+
+    // Active job count subtitle
+    jobs.length > 0 && React.createElement("div", {
+      className: "flex items-center justify-between text-xs text-stone-500 px-0.5"
+    }, React.createElement("span", null, `พบ ${mainFilteredJobs.length} งาน`, hideCompleted && statusFilter !== "urgent" && completedCount > 0 ? " (ซ่อนงานที่เสร็จแล้ว)" : ""),
+      completedCount > 0 && hideCompleted && React.createElement("button", {
+        type: "button",
+        onClick: () => setView("completed"),
+        className: "text-[#074089] font-medium hover:underline"
+      }, `ดูงานที่เสร็จแล้ว (${completedCount}) →`)),
+
+    // Empty states
+    jobs.length === 0 && React.createElement("div", {
+      className: "text-center text-stone-400 text-sm py-16 bg-white rounded-2xl border border-stone-200"
+    }, "ยังไม่มีงานที่บันทึกไว้", React.createElement("br", null), "กด \"+ เพิ่มงาน\" ด้านบนขวาเพื่อเพิ่มงานแรก"),
+    jobs.length > 0 && sortedKeys.length === 0 && React.createElement("div", {
+      className: "text-center text-stone-500 text-sm py-12 bg-white rounded-2xl border border-stone-200 space-y-2"
+    }, React.createElement("div", null, "ไม่มีงานที่ตรงกับตัวกรอง"), React.createElement("button", {
+      type: "button",
+      onClick: clearMainFilters,
+      className: "text-xs font-semibold text-[#074089] underline"
+    }, "ล้างตัวกรองทั้งหมด")),
+
+    // Grouped Job Cards
+    sortedKeys.map(key => React.createElement("div", { key: key, className: "space-y-2.5" },
+      React.createElement("div", {
+        className: "flex items-center justify-between text-xs font-bold text-stone-500 px-1 pt-1"
+      }, React.createElement("span", null, monthGroupLabel(groups[key][0].date)), React.createElement("span", { className: "text-[11px] font-medium bg-stone-200/70 text-stone-600 px-2 py-0.5 rounded-full" }, `${groups[key].length} งาน`)),
+      React.createElement("div", { className: "space-y-2.5" }, groups[key].map(j => renderJobCard(j, "list", false)))
+    )),
+
+    // Footer user switch
+    React.createElement("div", { className: "pt-2 text-center space-y-1" },
+      React.createElement("button", {
+        onClick: () => setShowActorPicker(true),
+        className: "text-xs text-[#074089] font-medium underline underline-offset-2"
+      }, actor ? `ผู้ใช้งาน: ${actor} (เปลี่ยนชื่อ)` : "เลือกชื่อผู้ใช้งาน")
+    )
+  ),
+
+  // ===== VIEW: COMPLETED ARCHIVE (งานย้อนหลัง) =====
+  view === "completed" && React.createElement("div", {
+    className: "flex-1 p-3.5 space-y-3.5 pb-24"
+  },
+    React.createElement("div", { className: "space-y-2" },
+      React.createElement("div", { className: "relative" },
+        React.createElement(Search, { className: "w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" }),
+        React.createElement("input", {
+          type: "text",
+          value: archiveSearch,
+          onChange: e => setArchiveSearch(e.target.value),
+          placeholder: "ค้นหางานย้อนหลัง (ชื่องาน สถานที่ ผู้แทน)...",
+          className: "w-full pl-9 pr-8 py-2.5 text-sm bg-white border border-stone-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+        }),
+        archiveSearch && React.createElement("button", {
+          type: "button",
+          onClick: () => setArchiveSearch(""),
+          className: "absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+        }, React.createElement(XIcon, { className: "w-4 h-4" }))
+      ),
+      React.createElement("div", { className: "flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 items-center" },
+        FILTER_TAGS.map(tag => {
+          const active = archiveTags.includes(tag.id);
+          return React.createElement("button", {
+            key: tag.id,
+            type: "button",
+            onClick: () => toggleTag(archiveTags, setArchiveTags, tag.id),
+            className: `inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium shrink-0 border transition-all ${active ? "bg-emerald-600 text-white border-emerald-600 shadow-sm" : "bg-white text-stone-600 border-stone-200 hover:border-emerald-300"}`
+          }, active && React.createElement(CheckIcon, { className: "w-3 h-3" }), tag.label);
+        })
+      ),
+      React.createElement("div", { className: "grid grid-cols-2 gap-2" },
+        React.createElement("select", {
+          value: archiveYear,
+          onChange: e => setArchiveYear(e.target.value),
+          className: "border border-stone-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+        }, React.createElement("option", { value: "" }, "ทุกปี"), filterYearOptions.map(y => React.createElement("option", { key: y, value: y }, y))),
+        React.createElement("select", {
+          value: archiveMonth,
+          onChange: e => setArchiveMonth(e.target.value),
+          className: "border border-stone-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+        }, React.createElement("option", { value: "" }, "ทุกเดือน"), THAI_MONTHS.map((name, i) => React.createElement("option", { key: i, value: String(i + 1).padStart(2, "0") }, name)))
+      ),
+      hasAnyArchiveFilter && React.createElement("div", { className: "flex items-center justify-between text-xs px-0.5" },
+        React.createElement("span", { className: "text-stone-500" }, `พบ ${archiveFilteredJobs.length} งาน`),
+        React.createElement("button", {
+          type: "button",
+          onClick: clearArchiveFilters,
+          className: "text-red-600 font-medium hover:underline"
+        }, "ล้างตัวกรอง")
+      )
+    ),
+    completedJobs.length === 0 && React.createElement("div", {
+      className: "text-center text-stone-400 text-sm py-16 bg-white rounded-2xl border border-stone-200"
+    }, "ยังไม่มีงานที่เสร็จสมบูรณ์ครบ 3 ขั้นตอน"),
+    completedJobs.length > 0 && sortedArchiveKeys.length === 0 && React.createElement("div", {
+      className: "text-center text-stone-500 text-sm py-12 bg-white rounded-2xl border border-stone-200 space-y-2"
+    }, React.createElement("div", null, "ไม่พบงานย้อนหลังที่ตรงกับคำค้น"), React.createElement("button", {
+      type: "button",
+      onClick: clearArchiveFilters,
+      className: "text-xs font-semibold text-emerald-700 underline"
+    }, "ล้างตัวกรอง")),
+    sortedArchiveKeys.map(key => React.createElement("div", { key: key, className: "space-y-2.5" },
+      React.createElement("div", {
+        className: "flex items-center justify-between text-xs font-bold text-emerald-800 px-1 pt-1"
+      }, React.createElement("span", null, monthGroupLabel(archiveGroups[key][0].date)), React.createElement("span", { className: "text-[11px] font-medium bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full" }, `${archiveGroups[key].length} งาน`)),
+      React.createElement("div", { className: "space-y-2.5" }, archiveGroups[key].map(j => renderJobCard(j, "completed", true)))
+    ))
+  ),
+
+  // ===== VIEW: ACTIVITY LOG =====
+  view === "log" && React.createElement(ActivityLogView, {
     logs: logJobId ? logs.filter(l => l.jobId === logJobId) : logs,
     loading: logsLoading,
     jobName: logJobId ? (jobs.find(j => j.id === logJobId) || {}).name || "งานที่ถูกลบไปแล้ว" : "",
+    jobs: jobs,
     onRefresh: loadLogs,
     onShowAll: () => setLogJobId(null),
-    onPhoto: setViewerPhoto
-  }), view === "calendar" && React.createElement("div", {
-    className: "flex-1 p-4 space-y-4"
-  }, calendarNavHeaderEl, calendarMonthPickerEl, calendarWeekdaysEl, calendarGridEl, calendarSelectedSectionEl), view === "newJob" && React.createElement("div", {
-    className: "flex-1 p-4 space-y-5 pb-8"
+    onOpenJob: id => openJob(id, "log"),
+    onPhoto: openSinglePhoto
+  }),
+
+  // ===== VIEW: CALENDAR =====
+  view === "calendar" && React.createElement("div", {
+    className: "flex-1 p-4 space-y-3.5 pb-24"
+  }, calendarNavHeaderEl, calendarMonthPickerEl, calendarWeekdaysEl, calendarGridEl,
+    React.createElement("div", { className: "flex items-center justify-center gap-3 text-[11px] text-stone-500 flex-wrap" },
+      React.createElement("span", { className: "flex items-center gap-1" }, React.createElement("span", { className: "w-2 h-2 rounded-full bg-[#074089]" }), "มีงาน"),
+      React.createElement("span", { className: "flex items-center gap-1" }, React.createElement("span", { className: "w-2 h-2 rounded-full bg-orange-500" }), "ใกล้/ถึงวัน"),
+      React.createElement("span", { className: "flex items-center gap-1" }, React.createElement("span", { className: "w-2 h-2 rounded-full bg-emerald-500" }), "เสร็จครบแล้ว")
+    ),
+    calendarSelectedSectionEl
+  ),
+
+  // ===== VIEW: NEW JOB =====
+  view === "newJob" && React.createElement("div", {
+    className: "flex-1 p-4 space-y-5 pb-10"
   }, React.createElement("div", {
-    className: "space-y-3"
-  }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500"
-  }, "รายละเอียดงาน"), React.createElement("div", null, React.createElement("label", {
+    className: "bg-white border border-stone-200 rounded-2xl p-4 space-y-3.5 shadow-sm"
+  }, React.createElement("div", { className: "text-sm font-bold text-[#074089]" }, "1. รายละเอียดงาน"), React.createElement("div", null, React.createElement("label", {
     className: "block text-sm font-medium text-stone-700 mb-1"
   }, "รูปหน้างาน (ไม่บังคับ)"), React.createElement("input", {
-    ref: newJobCoverInputRef,
-    type: "file",
-    accept: "image/*",
-    onChange: handleNewJobCoverChosen,
-    className: "hidden"
-  }), form.coverPhoto ? React.createElement("div", {
-    className: "relative w-20 h-20"
-  }, React.createElement("img", {
-    src: form.coverPhoto,
-    alt: "",
-    className: "w-20 h-20 rounded-md object-cover border border-stone-200"
+    ref: newJobCoverInputRef, type: "file", accept: "image/*", onChange: handleNewJobCoverChosen, className: "hidden"
+  }), form.coverPhoto ? React.createElement("div", { className: "relative w-20 h-20" }, React.createElement("img", {
+    src: form.coverPhoto, alt: "", className: "w-20 h-20 rounded-xl object-cover border border-stone-200"
   }), React.createElement("button", {
     onClick: () => setF("coverPhoto", null),
     className: "absolute -top-1.5 -right-1.5 bg-[#074089] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs",
     "aria-label": "ลบรูป"
   }, "×")) : React.createElement("button", {
     onClick: () => newJobCoverInputRef.current?.click(),
-    className: "w-20 h-20 border-2 border-dashed border-stone-300 rounded-md flex flex-col items-center justify-center gap-1 text-stone-400 hover:border-stone-400 hover:text-stone-500"
-  }, React.createElement(Camera, {
-    className: "w-5 h-5"
-  }), React.createElement("span", {
-    className: "text-[10px]"
-  }, "เพิ่มรูป"))), React.createElement(LabeledInput, {
-    label: "ชื่องาน",
-    autoFocus: true,
-    value: form.name,
-    onChange: e => setF("name", e.target.value),
-    placeholder: "เช่น Uro camp 2026"
-  }), React.createElement(LabeledSelectWithOther, {
-    label: "ชื่อผู้แทน",
-    value: form.representative,
-    onChange: v => setF("representative", v),
-    options: REPRESENTATIVES,
-    placeholder: "เลือกชื่อผู้แทน"
-  }), React.createElement(SubWorkersByDateEditor, {
-    label: "ลูกงาน (แยกตามวัน)",
-    values: form.subWorkers,
-    onChange: v => setF("subWorkers", v),
-    groups: SUB_WORKER_GROUPS,
-    placeholder: "เลือกลูกงาน (เลือกได้หลายคน)",
-    defaultDate: form.installDate || form.date || ""
-  }), React.createElement(LabeledSelectWithOther, {
-    label: "ประเภทของงาน",
-    value: form.jobType,
-    onChange: v => setF("jobType", v),
-    options: JOB_TYPES,
-    placeholder: "เลือกประเภทงาน"
-  })), React.createElement("div", {
-    className: "space-y-3"
+    className: "w-20 h-20 border-2 border-dashed border-stone-300 rounded-xl flex flex-col items-center justify-center gap-1 text-stone-400 hover:border-[#074089] hover:text-[#074089]"
+  }, React.createElement(Camera, { className: "w-5 h-5" }), React.createElement("span", { className: "text-[10px]" }, "เพิ่มรูป"))),
+  React.createElement(LabeledInput, { label: "ชื่องาน *", autoFocus: true, value: form.name, onChange: e => setF("name", e.target.value), placeholder: "เช่น Uro camp 2026" }),
+  React.createElement(LabeledSelectWithOther, { label: "ประเภทของงาน", value: form.jobType, onChange: v => setF("jobType", v), options: JOB_TYPES, placeholder: "เลือกประเภทงาน" }),
+  React.createElement(LabeledSelectWithOther, { label: "ชื่อผู้แทน", value: form.representative, onChange: v => setF("representative", v), options: REPRESENTATIVES, placeholder: "เลือกชื่อผู้แทน" }),
+  React.createElement(SubWorkersByDateEditor, { label: "ลูกงาน (แยกตามวัน)", values: form.subWorkers, onChange: v => setF("subWorkers", v), groups: SUB_WORKER_GROUPS, placeholder: "เลือกลูกงาน (เลือกได้หลายคน)", defaultDate: form.installDate || form.date || "" })),
+
+  React.createElement("div", {
+    className: "bg-white border border-stone-200 rounded-2xl p-4 space-y-3.5 shadow-sm"
+  }, React.createElement("div", { className: "text-sm font-bold text-[#074089]" }, "2. สถานที่"),
+  React.createElement(LabeledInput, { label: "ชื่อสถานที่", value: form.venueName, onChange: e => setF("venueName", e.target.value) }),
+  React.createElement(LabeledInput, { label: "ชื่อตึก / ชั้น / ห้อง", value: form.roomDetail, onChange: e => setF("roomDetail", e.target.value), placeholder: "เช่น ตึก A ชั้น 3 ห้อง Ballroom" }),
+  React.createElement(GoogleMapsPicker, { venueName: form.venueName, onVenueChange: v => setF("venueName", v), mapUrl: form.mapUrl, onMapUrlChange: v => setF("mapUrl", v), savedVenues: savedVenues })),
+
+  React.createElement("div", {
+    className: "bg-white border border-stone-200 rounded-2xl p-4 space-y-3.5 shadow-sm"
+  }, React.createElement("div", { className: "text-sm font-bold text-[#074089]" }, "3. กำหนดการ"),
+  React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+    React.createElement(LabeledInput, { label: "ติดตั้งวันที่", type: "date", value: form.installDate, onChange: e => setF("installDate", e.target.value) }),
+    React.createElement(LabeledTimeSelect, { label: "เวลาเข้าติดตั้ง", value: form.installTime, onChange: v => setF("installTime", v) })
+  ),
+  React.createElement(LabeledInput, { label: "วันที่จัดงาน", type: "date", value: form.date, onChange: e => setF("date", e.target.value) }),
+  React.createElement(LabeledInput, { label: "ใช้งานถึงวันที่", type: "date", value: form.useUntilDate, onChange: e => setF("useUntilDate", e.target.value) }),
+  React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+    React.createElement(LabeledInput, { label: "ถอนการติดตั้งวันที่", type: "date", value: form.uninstallDate, onChange: e => setF("uninstallDate", e.target.value) }),
+    React.createElement(LabeledTimeSelect, { label: "เวลาถอน (ไม่บังคับ)", value: form.uninstallTime, onChange: v => setF("uninstallTime", v) })
+  )),
+
+  React.createElement("div", { className: "flex gap-2.5 pt-1" },
+    React.createElement("button", { onClick: () => { setForm(EMPTY_FORM); setView(previousListView === "completed" ? "list" : previousListView); }, className: "flex-1 border border-stone-300 bg-white rounded-xl py-2.5 text-sm font-medium text-stone-600" }, "ยกเลิก"),
+    React.createElement("button", { onClick: createJob, disabled: !form.name.trim() || saving, className: "flex-1 bg-[#074089] text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40 shadow-sm" }, "สร้างงาน")
+  )),
+
+  // ===== VIEW: EDIT JOB =====
+  view === "editJob" && React.createElement("div", {
+    className: "flex-1 p-4 space-y-5 pb-10"
   }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500"
-  }, "สถานที่"), React.createElement(LabeledInput, {
-    label: "ชื่อสถานที่",
-    value: form.venueName,
-    onChange: e => setF("venueName", e.target.value)
-  }), React.createElement(LabeledInput, {
-    label: "ชื่อตึก / ชั้น / ห้อง",
-    value: form.roomDetail,
-    onChange: e => setF("roomDetail", e.target.value),
-    placeholder: "เช่น ตึก A ชั้น 3 ห้อง Ballroom"
-  }), React.createElement(GoogleMapsPicker, {
-    venueName: form.venueName,
-    onVenueChange: v => setF("venueName", v),
-    mapUrl: form.mapUrl,
-    onMapUrlChange: v => setF("mapUrl", v),
-    savedVenues: savedVenues
-  })), React.createElement("div", {
-    className: "space-y-3"
-  }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500"
-  }, "กำหนดการ"), React.createElement("div", {
-    className: "grid grid-cols-2 gap-3"
-  }, React.createElement(LabeledInput, {
-    label: "ติดตั้งวันที่",
-    type: "date",
-    value: form.installDate,
-    onChange: e => setF("installDate", e.target.value)
-  }), React.createElement(LabeledTimeSelect, {
-    label: "เวลาเข้าติดตั้ง",
-    value: form.installTime,
-    onChange: v => setF("installTime", v)
-  })), React.createElement(LabeledInput, {
-    label: "วันที่จัดงาน",
-    type: "date",
-    value: form.date,
-    onChange: e => setF("date", e.target.value)
-  }), React.createElement(LabeledInput, {
-    label: "ใช้งานถึงวันที่",
-    type: "date",
-    value: form.useUntilDate,
-    onChange: e => setF("useUntilDate", e.target.value)
-  }), React.createElement("div", {
-    className: "grid grid-cols-2 gap-3"
-  }, React.createElement(LabeledInput, {
-    label: "ถอนการติดตั้งวันที่",
-    type: "date",
-    value: form.uninstallDate,
-    onChange: e => setF("uninstallDate", e.target.value)
-  }), React.createElement(LabeledTimeSelect, {
-    label: "เวลาถอนการติดตั้ง (ไม่บังคับ)",
-    value: form.uninstallTime,
-    onChange: v => setF("uninstallTime", v)
-  }))), React.createElement("div", {
-    className: "flex gap-2 pt-1"
+    className: "bg-white border border-stone-200 rounded-2xl p-4 space-y-3.5 shadow-sm"
+  }, React.createElement("div", { className: "text-sm font-bold text-[#074089]" }, "1. รายละเอียดงาน"),
+  React.createElement(LabeledInput, { label: "ชื่องาน *", autoFocus: true, value: editForm.name, onChange: e => setEF("name", e.target.value), placeholder: "เช่น Uro camp 2026" }),
+  React.createElement(LabeledSelectWithOther, { label: "ประเภทของงาน", value: editForm.jobType, onChange: v => setEF("jobType", v), options: JOB_TYPES, placeholder: "เลือกประเภทงาน" }),
+  React.createElement(LabeledSelectWithOther, { label: "ชื่อผู้แทน", value: editForm.representative, onChange: v => setEF("representative", v), options: REPRESENTATIVES, placeholder: "เลือกชื่อผู้แทน" }),
+  React.createElement(SubWorkersByDateEditor, { label: "ลูกงาน (แยกตามวัน)", values: editForm.subWorkers, onChange: v => setEF("subWorkers", v), groups: SUB_WORKER_GROUPS, placeholder: "เลือกลูกงาน (เลือกได้หลายคน)", defaultDate: editForm.installDate || editForm.date || "" })),
+
+  React.createElement("div", {
+    className: "bg-white border border-stone-200 rounded-2xl p-4 space-y-3.5 shadow-sm"
+  }, React.createElement("div", { className: "text-sm font-bold text-[#074089]" }, "2. สถานที่"),
+  React.createElement(LabeledInput, { label: "ชื่อสถานที่", value: editForm.venueName, onChange: e => setEF("venueName", e.target.value) }),
+  React.createElement(LabeledInput, { label: "ชื่อตึก / ชั้น / ห้อง", value: editForm.roomDetail, onChange: e => setEF("roomDetail", e.target.value), placeholder: "เช่น ตึก A ชั้น 3 ห้อง Ballroom" }),
+  React.createElement(GoogleMapsPicker, { venueName: editForm.venueName, onVenueChange: v => setEF("venueName", v), mapUrl: editForm.mapUrl, onMapUrlChange: v => setEF("mapUrl", v), savedVenues: savedVenues })),
+
+  React.createElement("div", {
+    className: "bg-white border border-stone-200 rounded-2xl p-4 space-y-3.5 shadow-sm"
+  }, React.createElement("div", { className: "text-sm font-bold text-[#074089]" }, "3. กำหนดการ"),
+  React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+    React.createElement(LabeledInput, { label: "ติดตั้งวันที่", type: "date", value: editForm.installDate, onChange: e => setEF("installDate", e.target.value) }),
+    React.createElement(LabeledTimeSelect, { label: "เวลาเข้าติดตั้ง", value: editForm.installTime, onChange: v => setEF("installTime", v) })
+  ),
+  React.createElement(LabeledInput, { label: "วันที่จัดงาน", type: "date", value: editForm.date, onChange: e => setEF("date", e.target.value) }),
+  React.createElement(LabeledInput, { label: "ใช้งานถึงวันที่", type: "date", value: editForm.useUntilDate, onChange: e => setEF("useUntilDate", e.target.value) }),
+  React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+    React.createElement(LabeledInput, { label: "ถอนการติดตั้งวันที่", type: "date", value: editForm.uninstallDate, onChange: e => setEF("uninstallDate", e.target.value) }),
+    React.createElement(LabeledTimeSelect, { label: "เวลาถอน (ไม่บังคับ)", value: editForm.uninstallTime, onChange: v => setEF("uninstallTime", v) })
+  )),
+
+  React.createElement("div", { className: "flex gap-2.5 pt-1" },
+    React.createElement("button", { onClick: () => setView("jobDetail"), className: "flex-1 border border-stone-300 bg-white rounded-xl py-2.5 text-sm font-medium text-stone-600" }, "ยกเลิก"),
+    React.createElement("button", { onClick: saveEditJob, disabled: !editForm.name.trim() || saving, className: "flex-1 bg-[#074089] text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40 shadow-sm" }, "บันทึกการแก้ไข")
+  )),
+
+  // ===== VIEW: JOB DETAIL =====
+  view === "jobDetail" && activeJob && React.createElement("div", {
+    className: "flex-1 flex flex-col pb-8"
+  },
+    // Overview card
+    React.createElement("div", { className: "p-3.5 space-y-3" },
+      React.createElement("div", { className: "bg-white border border-stone-200 rounded-2xl p-3.5 shadow-sm space-y-3" },
+        React.createElement("div", { className: "flex gap-3" },
+          React.createElement("input", { ref: coverEditInputRef, type: "file", accept: "image/*", onChange: handleCoverEditChosen, className: "hidden" }),
+          React.createElement("button", {
+            onClick: () => coverEditInputRef.current?.click(),
+            className: "relative w-20 h-20 shrink-0 rounded-xl overflow-hidden border border-stone-200 group",
+            "aria-label": "แก้ไขรูปหน้างาน"
+          }, activeJob.coverPhoto ? React.createElement("img", { src: activeJob.coverPhoto, alt: "", className: "w-full h-full object-cover" }) : React.createElement("div", { className: "w-full h-full bg-stone-100 flex items-center justify-center text-stone-400" }, React.createElement(Camera, { className: "w-6 h-6" })),
+          React.createElement("div", { className: "absolute inset-0 bg-black/0 group-hover:bg-black/30 flex items-center justify-center transition-colors" }, React.createElement(Camera, { className: "w-4 h-4 text-white opacity-0 group-hover:opacity-100" }))),
+          React.createElement("div", { className: "flex-1 min-w-0 text-xs text-stone-600 space-y-1" },
+            activeJob.jobType && React.createElement("span", { className: "inline-block text-[11px] font-semibold text-[#074089] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full" }, activeJob.jobType),
+            activeJob.venueName && React.createElement("a", {
+              className: "flex items-center gap-1 text-blue-700 font-medium hover:underline",
+              href: activeJob.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeJob.venueName)}`,
+              target: "_blank", rel: "noopener noreferrer"
+            }, React.createElement(MapPin, { className: "w-3.5 h-3.5 shrink-0" }), React.createElement("span", { className: "truncate" }, activeJob.venueName, activeJob.roomDetail ? ` · ${activeJob.roomDetail}` : ""), React.createElement(ExternalLinkIcon, { className: "w-3 h-3 shrink-0 opacity-70" })),
+            activeJob.representative && React.createElement("div", { className: "flex items-center gap-1" }, React.createElement(User, { className: "w-3.5 h-3.5 shrink-0 text-stone-400" }), activeJob.representative),
+            hasSubWorkers(activeJob) && React.createElement("div", { className: "flex items-start gap-1" }, React.createElement(User, { className: "w-3.5 h-3.5 mt-0.5 shrink-0 text-stone-400" }), React.createElement("div", { className: "space-y-0.5" }, formatSubWorkersLines(activeJob.subWorkers).map((line, i) => React.createElement("div", { key: i }, (i === 0 ? "ลูกงาน: " : "") + line))))
+          )
+        ),
+        activeDetailInst.installDate && React.createElement("div", {
+          className: "bg-slate-50 border border-stone-200/80 rounded-xl px-3 py-2 text-xs text-stone-700 space-y-0.5"
+        }, React.createElement("div", null, React.createElement("span", { className: "font-semibold" }, "ติดตั้ง: "), fmtDate(activeDetailInst.installDate), activeDetailInstallTime ? ` เวลา ${activeDetailInstallTime}` : ""),
+          activeDetailInst.useUntilDate && React.createElement("div", null, React.createElement("span", { className: "font-semibold" }, "ใช้งานถึง: "), fmtDate(activeDetailInst.useUntilDate)),
+          activeDetailInst.uninstallDate && React.createElement("div", null, React.createElement("span", { className: "font-semibold" }, "ถอนการติดตั้ง: "), fmtDate(activeDetailInst.uninstallDate), activeDetailUninstallTime ? ` เวลา ${activeDetailUninstallTime}` : "")
+        ),
+        // Progress + Quick Actions Row
+        React.createElement("div", { className: "space-y-2 pt-0.5" },
+          React.createElement("div", { className: "flex items-center justify-between text-xs" },
+            React.createElement("span", { className: "font-semibold text-stone-700" }, `ความคืบหน้าภาพหน้างาน (${activeDoneCount}/3)`),
+            React.createElement("span", { className: `font-semibold ${activeDoneCount === 3 ? "text-emerald-600" : "text-stone-500"}` }, activeDoneCount === 3 ? "เสร็จสมบูรณ์ ✓" : `${Math.round((activeDoneCount / 3) * 100)}%`)
+          ),
+          React.createElement("div", { className: "h-2 bg-stone-200 rounded-full overflow-hidden" },
+            React.createElement("div", { className: `h-full rounded-full transition-all ${activeDoneCount === 3 ? "bg-emerald-500" : "bg-[#074089]"}`, style: { width: `${Math.round((activeDoneCount / 3) * 100)}%` } })
+          ),
+          React.createElement("div", { className: "grid grid-cols-2 gap-2 pt-1" },
+            React.createElement("button", {
+              type: "button",
+              onClick: () => copyJobSummary(activeJob),
+              className: "flex items-center justify-center gap-1.5 border border-blue-200 bg-blue-50 text-[#074089] hover:bg-blue-100 rounded-xl py-2 text-xs font-semibold transition-colors"
+            }, React.createElement(CopyIcon, { className: "w-3.5 h-3.5" }), "คัดลอกส่ง LINE"),
+            React.createElement("button", {
+              type: "button",
+              onClick: () => handlePrintJobPdf(),
+              className: "flex items-center justify-center gap-1.5 border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 rounded-xl py-2 text-xs font-semibold transition-colors"
+            }, React.createElement(FileDown, { className: "w-3.5 h-3.5" }), "ดาวน์โหลด PDF")
+          )
+        )
+      ),
+
+      // Prep items card
+      React.createElement("div", { className: "bg-white border border-stone-200 rounded-2xl p-3.5 shadow-sm space-y-2.5" },
+        React.createElement("div", { className: "text-xs font-bold text-[#074089] flex items-center justify-between" },
+          React.createElement("span", { className: "flex items-center gap-1.5" }, React.createElement(ClipboardList, { className: "w-4 h-4" }), "ของที่ต้องจัดเตรียม"),
+          activeJob.prepItems && activeJob.prepItems.length > 0 && React.createElement("span", { className: "text-[11px] font-medium bg-blue-50 text-[#074089] px-2 py-0.5 rounded-full" }, `${activeJob.prepItems.length} รายการ`)
+        ),
+        React.createElement("textarea", {
+          value: pendingPrepNote,
+          onChange: e => setPendingPrepNote(e.target.value),
+          onKeyDown: e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addPrepItem(); } },
+          placeholder: "พิมพ์รายการที่ต้องเตรียม (ขึ้นบรรทัดใหม่ได้) แล้วกดเพิ่ม",
+          rows: 2,
+          className: "w-full border border-stone-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/40 resize-y"
+        }),
+        React.createElement("button", {
+          onClick: addPrepItem,
+          disabled: !pendingPrepNote.trim() || saving,
+          className: "w-full bg-[#074089] text-white rounded-xl py-2 text-xs font-bold disabled:opacity-40"
+        }, "เพิ่มรายการเตรียมของ"),
+        activeJob.prepItems && activeJob.prepItems.length > 0 && React.createElement("div", { className: "space-y-1.5 pt-1" },
+          activeJob.prepItems.map(item => React.createElement("div", {
+            key: item.id, className: "flex items-start gap-2 bg-slate-50 border border-stone-200/80 rounded-xl px-3 py-2"
+          }, React.createElement("div", { className: "flex-1 min-w-0" },
+            React.createElement("div", { className: "text-sm text-stone-700 whitespace-pre-wrap" }, item.note),
+            React.createElement("div", { className: "flex items-center flex-wrap gap-1.5 text-[11px] text-stone-400 mt-0.5" },
+              React.createElement("span", { className: "font-mono" }, fmtTimestamp(item.timestamp)),
+              item.actor && React.createElement("span", null, "· โดย ", item.actor)
+            )
+          ), React.createElement("button", {
+            onClick: () => setConfirmAction({ title: "ลบรายการนี้เลยไหม?", message: "ลบแล้วข้อมูลจะหายไปทันที ไม่สามารถกู้คืนได้", onConfirm: () => deletePrepItem(item.id) }),
+            className: "text-stone-300 hover:text-red-500 p-0.5 shrink-0", "aria-label": "ลบรายการนี้"
+          }, React.createElement(Trash2, { className: "w-3.5 h-3.5" }))))
+        )
+      )
+    ),
+
+    // Stage Tabs
+    React.createElement("div", { className: "flex bg-white border-y border-stone-200 sticky top-[56px] z-10" },
+      Object.entries(STAGES).map(([key, stage]) => {
+        const isActive = activeStage === key;
+        const accent = ACCENT[stage.accent];
+        const Ic = stage.icon;
+        const count = activeJob.categories[key].entries.length;
+        return React.createElement("button", {
+          key: key,
+          onClick: () => setActiveStage(key),
+          className: `flex-1 flex flex-col items-center gap-1 py-2.5 text-xs font-semibold border-b-2 transition-colors ${isActive ? `${accent.border} ${accent.softText}` : "border-transparent text-stone-400"}`
+        }, React.createElement("div", { className: "relative" },
+          React.createElement("span", { className: `flex items-center justify-center w-7 h-7 rounded-full transition-colors ${isActive ? ACCENT_SOFT_BG[stage.accent] : "bg-stone-100"}` }, React.createElement(Ic, { className: "w-4 h-4" })),
+          count > 0 && React.createElement("span", { className: `absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center ${accent.dot}` }, count)
+        ), stage.label);
+      })
+    ),
+
+    // Upload + Photos
+    React.createElement("div", { className: "flex-1 p-3.5 space-y-3" },
+      React.createElement("div", { className: "bg-white border border-stone-200 rounded-2xl p-3 space-y-2 shadow-sm" },
+        React.createElement("input", {
+          value: pendingNote, onChange: e => setPendingNote(e.target.value),
+          placeholder: "รายละเอียดสั้น ๆ ของรูป (ไม่บังคับ)",
+          className: "w-full border border-stone-200 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#074089]/40"
+        }),
+        React.createElement("input", { ref: fileInputRef, type: "file", accept: "image/*", multiple: true, onChange: handlePhotoChosen, className: "hidden" }),
+        React.createElement("button", {
+          onClick: () => fileInputRef.current?.click(),
+          disabled: saving,
+          className: `w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-50 ${ACCENT[STAGES[activeStage].accent].dot}`
+        }, React.createElement(Camera, { className: "w-4 h-4" }), "ถ่ายภาพ / เลือกรูปจากเครื่อง (เลือกได้หลายรูป)")
+      ),
+      React.createElement("div", { className: "space-y-2" },
+        activeJob.categories[activeStage].entries.length === 0 && React.createElement("div", {
+          className: "text-center text-stone-400 text-sm py-10 flex flex-col items-center gap-2 bg-white rounded-2xl border border-stone-200 border-dashed"
+        }, React.createElement(ImageOff, { className: "w-6 h-6" }), "ยังไม่มีภาพในหมวดนี้"),
+        activeJob.categories[activeStage].entries.map((entry, idx) => React.createElement("div", {
+          key: entry.id,
+          className: "bg-white border border-stone-200 rounded-2xl p-2.5 flex gap-3 shadow-sm"
+        }, React.createElement("button", {
+          onClick: () => openStagePhotos(activeJob.categories[activeStage].entries, idx),
+          className: "w-16 h-16 shrink-0 rounded-xl overflow-hidden border border-stone-200",
+          "aria-label": "ดูรูปเต็มจอ"
+        }, React.createElement("img", { src: entry.photo, alt: "", className: "w-full h-full object-cover" })),
+        React.createElement("div", { className: "flex-1 min-w-0" },
+          React.createElement("div", { className: "flex items-center flex-wrap gap-1.5 text-xs text-stone-400" },
+            React.createElement("span", { className: "font-mono" }, fmtTimestamp(entry.timestamp)),
+            entry.actor && React.createElement("span", { className: "inline-flex items-center gap-1 bg-stone-100 text-stone-600 px-2 py-0.5 rounded-full text-[11px] font-medium" }, "โดย ", entry.actor)
+          ),
+          entry.note && React.createElement("div", { className: "text-sm text-stone-700 mt-1" }, entry.note)
+        ), React.createElement("button", {
+          onClick: () => setConfirmAction({ title: "ลบรูปนี้เลยไหม?", message: "ลบแล้วรูปจะหายไปทันที ไม่สามารถกู้คืนได้", onConfirm: () => deleteEntry(entry.id) }),
+          className: "text-stone-300 hover:text-red-500 p-1 h-fit", "aria-label": "ลบ"
+        }, React.createElement(Trash2, { className: "w-4 h-4" }))))
+      )
+    )
+  ),
+
+  // ===== Bottom Navigation Bar =====
+  showBottomNav && React.createElement("nav", {
+    className: "fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur border-t border-stone-200 z-20 safe-bottom shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
+  }, React.createElement("div", { className: "grid grid-cols-4" },
+    [
+      { id: "list", label: "หน้างาน", icon: HomeIcon, badge: activeJobs.length > 0 ? activeJobs.length : null, badgeClass: "bg-[#074089]" },
+      { id: "completed", label: "เสร็จแล้ว", icon: Archive, badge: completedCount > 0 ? completedCount : null, badgeClass: "bg-emerald-600" },
+      { id: "calendar", label: "ปฏิทิน", icon: CalendarIcon, badge: null, badgeClass: "" },
+      { id: "log", label: "ประวัติ", icon: History, badge: null, badgeClass: "" }
+    ].map(tab => {
+      const active = view === tab.id;
+      const Ic = tab.icon;
+      return React.createElement("button", {
+        key: tab.id,
+        type: "button",
+        onClick: () => {
+          setDeleteConfirm(false);
+          if (tab.id === "log") { setLogJobId(null); loadLogs(); }
+          setView(tab.id);
+          window.scrollTo({ top: 0 });
+        },
+        className: `flex flex-col items-center justify-center py-2.5 gap-0.5 text-[11px] font-semibold transition-colors ${active ? "text-[#074089]" : "text-stone-400 hover:text-stone-600"}`
+      }, React.createElement("div", { className: "relative" },
+        React.createElement(Ic, { className: "w-5 h-5" }),
+        tab.badge !== null && React.createElement("span", {
+          className: `absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center ${tab.badgeClass}`
+        }, tab.badge > 99 ? "99+" : tab.badge)
+      ), tab.label);
+    })
+  )),
+
+  // ===== Photo Lightbox Viewer (with Prev/Next + metadata) =====
+  currentViewerItem && React.createElement("div", {
+    className: "fixed inset-0 z-40 bg-black/95 flex flex-col items-center justify-center p-4",
+    onClick: closePhotoViewer
   }, React.createElement("button", {
-    onClick: () => {
-      setForm(EMPTY_FORM);
-      setView("list");
-    },
-    className: "flex-1 border border-stone-300 rounded-md py-2 text-sm text-stone-600"
-  }, "ยกเลิก"), React.createElement("button", {
-    onClick: createJob,
-    disabled: !form.name.trim(),
-    className: "flex-1 bg-[#074089] text-stone-50 rounded-md py-2 text-sm font-medium disabled:opacity-40"
-  }, "สร้างงาน"))), view === "editJob" && React.createElement("div", {
-    className: "flex-1 p-4 space-y-5 pb-8"
-  }, React.createElement("div", {
-    className: "space-y-3"
-  }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500"
-  }, "รายละเอียดงาน"), React.createElement(LabeledInput, {
-    label: "ชื่องาน",
-    autoFocus: true,
-    value: editForm.name,
-    onChange: e => setEF("name", e.target.value),
-    placeholder: "เช่น Uro camp 2026"
-  }), React.createElement(LabeledSelectWithOther, {
-    label: "ชื่อผู้แทน",
-    value: editForm.representative,
-    onChange: v => setEF("representative", v),
-    options: REPRESENTATIVES,
-    placeholder: "เลือกชื่อผู้แทน"
-  }), React.createElement(SubWorkersByDateEditor, {
-    label: "ลูกงาน (แยกตามวัน)",
-    values: editForm.subWorkers,
-    onChange: v => setEF("subWorkers", v),
-    groups: SUB_WORKER_GROUPS,
-    placeholder: "เลือกลูกงาน (เลือกได้หลายคน)",
-    defaultDate: editForm.installDate || editForm.date || ""
-  }), React.createElement(LabeledSelectWithOther, {
-    label: "ประเภทของงาน",
-    value: editForm.jobType,
-    onChange: v => setEF("jobType", v),
-    options: JOB_TYPES,
-    placeholder: "เลือกประเภทงาน"
-  })), React.createElement("div", {
-    className: "space-y-3"
-  }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500"
-  }, "สถานที่"), React.createElement(LabeledInput, {
-    label: "ชื่อสถานที่",
-    value: editForm.venueName,
-    onChange: e => setEF("venueName", e.target.value)
-  }), React.createElement(LabeledInput, {
-    label: "ชื่อตึก / ชั้น / ห้อง",
-    value: editForm.roomDetail,
-    onChange: e => setEF("roomDetail", e.target.value),
-    placeholder: "เช่น ตึก A ชั้น 3 ห้อง Ballroom"
-  }), React.createElement(GoogleMapsPicker, {
-    venueName: editForm.venueName,
-    onVenueChange: v => setEF("venueName", v),
-    mapUrl: editForm.mapUrl,
-    onMapUrlChange: v => setEF("mapUrl", v),
-    savedVenues: savedVenues
-  })), React.createElement("div", {
-    className: "space-y-3"
-  }, React.createElement("div", {
-    className: "text-sm font-semibold text-stone-500"
-  }, "กำหนดการ"), React.createElement("div", {
-    className: "grid grid-cols-2 gap-3"
-  }, React.createElement(LabeledInput, {
-    label: "ติดตั้งวันที่",
-    type: "date",
-    value: editForm.installDate,
-    onChange: e => setEF("installDate", e.target.value)
-  }), React.createElement(LabeledTimeSelect, {
-    label: "เวลาเข้าติดตั้ง",
-    value: editForm.installTime,
-    onChange: v => setEF("installTime", v)
-  })), React.createElement(LabeledInput, {
-    label: "วันที่จัดงาน",
-    type: "date",
-    value: editForm.date,
-    onChange: e => setEF("date", e.target.value)
-  }), React.createElement(LabeledInput, {
-    label: "ใช้งานถึงวันที่",
-    type: "date",
-    value: editForm.useUntilDate,
-    onChange: e => setEF("useUntilDate", e.target.value)
-  }), React.createElement("div", {
-    className: "grid grid-cols-2 gap-3"
-  }, React.createElement(LabeledInput, {
-    label: "ถอนการติดตั้งวันที่",
-    type: "date",
-    value: editForm.uninstallDate,
-    onChange: e => setEF("uninstallDate", e.target.value)
-  }), React.createElement(LabeledTimeSelect, {
-    label: "เวลาถอนการติดตั้ง (ไม่บังคับ)",
-    value: editForm.uninstallTime,
-    onChange: v => setEF("uninstallTime", v)
-  }))), React.createElement("div", {
-    className: "flex gap-2 pt-1"
-  }, React.createElement("button", {
-    onClick: () => setView("jobDetail"),
-    className: "flex-1 border border-stone-300 rounded-md py-2 text-sm text-stone-600"
-  }, "ยกเลิก"), React.createElement("button", {
-    onClick: saveEditJob,
-    disabled: !editForm.name.trim(),
-    className: "flex-1 bg-[#074089] text-stone-50 rounded-md py-2 text-sm font-medium disabled:opacity-40"
-  }, "บันทึกการแก้ไข"))), view === "jobDetail" && activeJob && React.createElement("div", {
-    className: "flex-1 flex flex-col"
-  }, (activeJob.venueName || activeJob.representative || hasSubWorkers(activeJob) || activeJob.jobType || activeJob.categories.install.installDate || activeJob.coverPhoto) && React.createElement("div", {
-    className: "px-4 py-2.5 bg-stone-100 border-b border-stone-200 text-xs text-stone-600 flex gap-3"
-  }, React.createElement("input", {
-    ref: coverEditInputRef,
-    type: "file",
-    accept: "image/*",
-    onChange: handleCoverEditChosen,
-    className: "hidden"
-  }), React.createElement("button", {
-    onClick: () => coverEditInputRef.current?.click(),
-    className: "relative w-16 h-16 shrink-0 rounded-md overflow-hidden border border-stone-300 group",
-    "aria-label": "แก้ไขรูปหน้างาน"
-  }, activeJob.coverPhoto ? React.createElement("img", {
-    src: activeJob.coverPhoto,
-    alt: "",
-    className: "w-full h-full object-cover"
-  }) : React.createElement("div", {
-    className: "w-full h-full bg-stone-200 flex items-center justify-center text-stone-400"
-  }, React.createElement(Camera, {
-    className: "w-5 h-5"
-  })), React.createElement("div", {
-    className: "absolute inset-0 bg-black/0 group-hover:bg-black/30 flex items-center justify-center transition-colors"
-  }, React.createElement(Camera, {
-    className: "w-4 h-4 text-white opacity-0 group-hover:opacity-100"
-  }))), React.createElement("div", {
-    className: "space-y-0.5 min-w-0"
-  }, activeJob.jobType && React.createElement("div", null, "ประเภทงาน: ", activeJob.jobType), activeJob.venueName && React.createElement("a", {
-    className: "flex items-center gap-1 text-blue-700 underline underline-offset-2",
-    href: activeJob.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeJob.venueName)}`,
-    target: "_blank",
-    rel: "noopener noreferrer"
-  }, React.createElement(MapPin, {
-    className: "w-3 h-3"
-  }), activeJob.venueName, activeJob.roomDetail ? ` · ${activeJob.roomDetail}` : ""), activeJob.representative && React.createElement("div", {
-    className: "flex items-center gap-1"
-  }, React.createElement(User, {
-    className: "w-3 h-3"
-  }), activeJob.representative), hasSubWorkers(activeJob) && React.createElement("div", {
-    className: "flex items-start gap-1"
-  }, React.createElement(User, {
-    className: "w-3 h-3 mt-0.5 shrink-0"
-  }), React.createElement("div", {
-    className: "space-y-0.5"
-  }, formatSubWorkersLines(activeJob.subWorkers).map((line, i) => React.createElement("div", {
-    key: i
-  }, (i === 0 ? "ลูกงาน: " : "") + line)))), activeJob.categories.install.installDate && React.createElement("div", {
-    className: "font-mono space-y-0.5 pt-0.5"
-  }, React.createElement("div", null, "ติดตั้ง: ", fmtDate(activeJob.categories.install.installDate), activeJob.categories.install.installTime ? ` เวลา ${activeJob.categories.install.installTime}` : ""), activeJob.categories.install.useUntilDate && React.createElement("div", null, "ใช้งานถึง: ", fmtDate(activeJob.categories.install.useUntilDate)), activeJob.categories.install.uninstallDate && React.createElement("div", null, "ถอนการติดตั้ง: ", fmtDate(activeJob.categories.install.uninstallDate), activeJob.categories.install.uninstallTime ? ` เวลา ${activeJob.categories.install.uninstallTime}` : "")))), React.createElement("div", {
-    className: "px-4 py-3 bg-white border-b border-stone-200 space-y-2"
-  }, React.createElement("div", {
-    className: "text-xs font-semibold text-stone-500 flex items-center gap-1.5"
-  }, React.createElement(ClipboardList, {
-    className: "w-3.5 h-3.5"
-  }), "ของที่ต้องจัดเตรียม"), React.createElement("div", {
-    className: "space-y-1.5"
-  }, React.createElement("textarea", {
-    value: pendingPrepNote,
-    onChange: e => setPendingPrepNote(e.target.value),
-    onKeyDown: e => {
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        addPrepItem();
-      }
-    },
-    placeholder: "พิมพ์รายการที่ต้องเตรียม (ขึ้นบรรทัดใหม่ได้) แล้วกดเพิ่ม",
-    rows: 3,
-    className: "w-full border border-stone-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#074089]/50 resize-y"
-  }), React.createElement("button", {
-    onClick: addPrepItem,
-    disabled: !pendingPrepNote.trim(),
-    className: "w-full bg-[#074089] text-white rounded-md py-2 text-sm font-medium disabled:opacity-40"
-  }, "เพิ่ม")), activeJob.prepItems && activeJob.prepItems.length > 0 && React.createElement("div", {
-    className: "space-y-1.5 pt-1"
-  }, activeJob.prepItems.map(item => React.createElement("div", {
-    key: item.id,
-    className: "flex items-start gap-2 bg-stone-50 border border-stone-200 rounded-md px-3 py-2"
-  }, React.createElement("div", {
-    className: "flex-1 min-w-0"
-  }, React.createElement("div", {
-    className: "text-sm text-stone-700 whitespace-pre-wrap"
-  }, item.note), React.createElement("div", {
-    className: "flex items-center flex-wrap gap-1.5 text-[11px] text-stone-400 mt-0.5"
-  }, React.createElement("span", {
-    className: "font-mono"
-  }, fmtTimestamp(item.timestamp)), item.actor && React.createElement("span", null, "· โดย ", item.actor))), React.createElement("button", {
-    onClick: () => setConfirmAction({
-      title: "ลบรายการนี้เลยไหม?",
-      message: "ลบแล้วข้อมูลจะหายไปทันที ไม่สามารถกู้คืนได้",
-      onConfirm: () => deletePrepItem(item.id)
-    }),
-    className: "text-stone-300 hover:text-red-500 p-0.5 shrink-0",
-    "aria-label": "ลบรายการนี้"
-  }, React.createElement(Trash2, {
-    className: "w-3.5 h-3.5"
-  })))))), React.createElement("div", {
-    className: "flex border-b border-stone-200"
-  }, Object.entries(STAGES).map(([key, stage]) => {
-    const isActive = activeStage === key;
-    const accent = ACCENT[stage.accent];
-    const Ic = stage.icon;
-    return React.createElement("button", {
-      key: key,
-      onClick: () => setActiveStage(key),
-      className: `flex-1 flex flex-col items-center gap-1.5 py-3 text-xs font-medium border-b-2 transition-colors ${isActive ? `${accent.border} ${accent.softText}` : "border-transparent text-stone-400"}`
-    }, React.createElement("span", {
-      className: `flex items-center justify-center w-7 h-7 rounded-full transition-colors ${isActive ? ACCENT_SOFT_BG[stage.accent] : ""}`
-    }, React.createElement(Ic, {
-      className: "w-4 h-4"
-    })), stage.label);
-  })), React.createElement("div", {
-    className: "flex-1 p-4 space-y-4"
-  }, React.createElement("div", {
-    className: "bg-white border border-stone-200 rounded-2xl p-3 space-y-2 shadow-sm"
-  }, React.createElement("input", {
-    value: pendingNote,
-    onChange: e => setPendingNote(e.target.value),
-    placeholder: "รายละเอียดสั้น ๆ (ไม่บังคับ)",
-    className: "w-full border border-stone-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#074089]/50"
-  }), React.createElement("input", {
-    ref: fileInputRef,
-    type: "file",
-    accept: "image/*",
-    multiple: true,
-    onChange: handlePhotoChosen,
-    className: "hidden"
-  }), React.createElement("button", {
-    onClick: () => fileInputRef.current?.click(),
-    className: `w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium text-white shadow-sm ${ACCENT[STAGES[activeStage].accent].dot}`
-  }, React.createElement(Camera, {
-    className: "w-4 h-4"
-  }), "ถ่ายภาพ / เลือกรูปจากเครื่อง (เลือกได้หลายรูป)")), React.createElement("div", {
-    className: "space-y-2"
-  }, activeJob.categories[activeStage].entries.length === 0 && React.createElement("div", {
-    className: "text-center text-stone-400 text-sm py-10 flex flex-col items-center gap-2"
-  }, React.createElement(ImageOff, {
-    className: "w-6 h-6"
-  }), "ยังไม่มีภาพในหมวดนี้"), activeJob.categories[activeStage].entries.map(entry => React.createElement("div", {
-    key: entry.id,
-    className: "bg-white border border-stone-200 rounded-2xl p-2.5 flex gap-3 shadow-sm"
-  }, React.createElement("button", {
-    onClick: () => setViewerPhoto(entry.photo),
-    className: "w-16 h-16 shrink-0 rounded-xl overflow-hidden",
-    "aria-label": "ดูรูปเต็มจอ"
-  }, React.createElement("img", {
-    src: entry.photo,
-    alt: "",
-    className: "w-full h-full object-cover"
-  })), React.createElement("div", {
-    className: "flex-1 min-w-0"
-  }, React.createElement("div", {
-    className: "flex items-center flex-wrap gap-1.5 text-xs text-stone-400"
-  }, React.createElement("span", {
-    className: "font-mono"
-  }, fmtTimestamp(entry.timestamp)), entry.actor && React.createElement("span", {
-    className: "inline-flex items-center gap-1 bg-stone-100 text-stone-600 px-2 py-0.5 rounded-full text-[11px] font-medium"
-  }, "โดย ", entry.actor)), entry.note && React.createElement("div", {
-    className: "text-sm text-stone-700 mt-0.5"
-  }, entry.note)), React.createElement("button", {
-    onClick: () => setConfirmAction({
-      title: "ลบรูปนี้เลยไหม?",
-      message: "ลบแล้วรูปจะหายไปทันที ไม่สามารถกู้คืนได้",
-      onConfirm: () => deleteEntry(entry.id)
-    }),
-    className: "text-stone-300 hover:text-red-500 p-1 h-fit",
-    "aria-label": "ลบ"
-  }, React.createElement(Trash2, {
-    className: "w-4 h-4"
-  }))))))), viewerPhoto && React.createElement("div", {
-    className: "fixed inset-0 z-40 bg-black/90 flex items-center justify-center p-4",
-    onClick: () => setViewerPhoto(null)
-  }, React.createElement("button", {
-    onClick: () => setViewerPhoto(null),
-    className: "absolute top-4 right-4 text-white/80 hover:text-white text-3xl leading-none w-9 h-9 flex items-center justify-center",
+    onClick: closePhotoViewer,
+    className: "absolute top-4 right-4 text-white/80 hover:text-white w-10 h-10 rounded-full bg-white/10 flex items-center justify-center",
     "aria-label": "ปิด"
-  }, "×"), React.createElement("img", {
-    src: viewerPhoto,
-    alt: "",
-    className: "max-w-full max-h-full object-contain rounded-md",
+  }, React.createElement(XIcon, { className: "w-6 h-6" })),
+  viewerList.length > 1 && React.createElement("button", {
+    onClick: e => { e.stopPropagation(); setViewerIndex(i => (i - 1 + viewerList.length) % viewerList.length); },
+    className: "absolute left-3 top-1/2 -translate-y-1/2 text-white w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center",
+    "aria-label": "รูปก่อนหน้า"
+  }, React.createElement(ChevronLeft, { className: "w-6 h-6" })),
+  viewerList.length > 1 && React.createElement("button", {
+    onClick: e => { e.stopPropagation(); setViewerIndex(i => (i + 1) % viewerList.length); },
+    className: "absolute right-3 top-1/2 -translate-y-1/2 text-white w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center",
+    "aria-label": "รูปถัดไป"
+  }, React.createElement(ChevronRight, { className: "w-6 h-6" })),
+  React.createElement("img", {
+    src: currentViewerItem.photo, alt: "",
+    className: "max-w-full max-h-[75vh] object-contain rounded-lg",
     onClick: e => e.stopPropagation()
-  })), toast && React.createElement("div", {
-    className: "absolute left-1/2 -translate-x-1/2 bottom-5 bg-[#074089] text-white text-sm px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 z-20"
-  }, React.createElement(CheckCircle2, {
-    className: "w-4 h-4 text-emerald-400"
-  }), toast), showActorPicker && React.createElement(ActorPicker, {
-    current: actor,
-    onChoose: chooseActor,
-    onClose: actor ? () => setShowActorPicker(false) : null
-  }), confirmAction && React.createElement("div", {
+  }),
+  React.createElement("div", {
+    className: "mt-3 text-center text-white/90 text-xs space-y-1 max-w-sm",
+    onClick: e => e.stopPropagation()
+  }, viewerList.length > 1 && React.createElement("div", { className: "text-white/60 font-mono" }, `${viewerIndex + 1} / ${viewerList.length}`),
+    currentViewerItem.note && React.createElement("div", { className: "text-sm font-medium" }, currentViewerItem.note),
+    (currentViewerItem.timestamp || currentViewerItem.actor) && React.createElement("div", { className: "text-white/60" }, [currentViewerItem.timestamp ? fmtTimestamp(currentViewerItem.timestamp) : "", currentViewerItem.actor ? "โดย " + currentViewerItem.actor : ""].filter(Boolean).join(" · "))
+  )),
+
+  // ===== Toast =====
+  toast && React.createElement("div", {
+    className: "fixed left-1/2 -translate-x-1/2 bottom-20 bg-[#074089] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 z-30 whitespace-nowrap"
+  }, React.createElement(CheckCircle2, { className: "w-4 h-4 text-emerald-400 shrink-0" }), toast),
+
+  // ===== Actor Picker Modal =====
+  showActorPicker && React.createElement(ActorPicker, {
+    current: actor, onChoose: chooseActor, onClose: actor ? () => setShowActorPicker(false) : null
+  }),
+
+  // ===== Confirm Delete Modal =====
+  confirmAction && React.createElement("div", {
     className: "fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4",
     onClick: () => setConfirmAction(null)
   }, React.createElement("div", {
     className: "bg-white rounded-2xl shadow-xl max-w-xs w-full p-5 text-center",
     onClick: e => e.stopPropagation()
-  }, React.createElement("div", {
-    className: "text-4xl mb-2"
-  }, "⚠️"), React.createElement("div", {
-    className: "font-semibold text-stone-900 mb-1"
-  }, confirmAction.title), React.createElement("div", {
-    className: "text-sm text-stone-500 mb-5"
-  }, confirmAction.message), React.createElement("div", {
-    className: "flex gap-2"
-  }, React.createElement("button", {
-    onClick: () => setConfirmAction(null),
-    className: "flex-1 border border-stone-300 rounded-xl py-2.5 text-sm font-medium text-stone-600"
-  }, "ยกเลิก"), React.createElement("button", {
-    onClick: () => {
-      confirmAction.onConfirm();
-      setConfirmAction(null);
-    },
-    className: "flex-1 bg-red-600 text-white rounded-xl py-2.5 text-sm font-medium"
-  }, "ลบเลย")))))));
+  }, React.createElement("div", { className: "text-4xl mb-2" }, "⚠️"),
+    React.createElement("div", { className: "font-semibold text-stone-900 mb-1" }, confirmAction.title),
+    React.createElement("div", { className: "text-sm text-stone-500 mb-5" }, confirmAction.message),
+    React.createElement("div", { className: "flex gap-2" },
+      React.createElement("button", { onClick: () => setConfirmAction(null), className: "flex-1 border border-stone-300 rounded-xl py-2.5 text-sm font-medium text-stone-600" }, "ยกเลิก"),
+      React.createElement("button", { onClick: () => { confirmAction.onConfirm(); setConfirmAction(null); }, className: "flex-1 bg-red-600 text-white rounded-xl py-2.5 text-sm font-medium" }, "ลบเลย")
+    ))))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(SitePhotoLog, null));
 </script>
