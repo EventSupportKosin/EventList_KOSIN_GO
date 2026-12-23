@@ -543,6 +543,73 @@ function buildLineSummaryText(job) {
   lines.push(`✅ สถานะรูปภาพ: ${doneCount}/3 ขั้นตอน`);
   return lines.join("\n");
 }
+function generateNoPhotoDataUrl(stageLabel, noteText) {
+  const w = 800;
+  const h = 500;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+
+  // Soft neutral background
+  ctx.fillStyle = "#f1f5f9";
+  ctx.fillRect(0, 0, w, h);
+
+  // Inner card
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([12, 10]);
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(36, 36, w - 72, h - 72, 28) : ctx.rect(36, 36, w - 72, h - 72);
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Minimal camera-off icon circle
+  ctx.fillStyle = "#e2e8f0";
+  ctx.beginPath();
+  ctx.arc(w / 2, 175, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // Simple camera outline
+  ctx.strokeRect(w / 2 - 26, 159, 52, 36);
+  ctx.beginPath();
+  ctx.arc(w / 2, 177, 10, 0, Math.PI * 2);
+  ctx.stroke();
+  // Diagonal slash
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 30, 205);
+  ctx.lineTo(w / 2 + 30, 145);
+  ctx.stroke();
+
+  // Main text: ไม่มีรูปภาพ
+  ctx.fillStyle = "#1e293b";
+  ctx.font = 'bold 54px "Sarabun", "Noto Sans Thai", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("ไม่มีรูปภาพ", w / 2, 290);
+
+  // Subtitle: stage name + optional note
+  ctx.fillStyle = "#64748b";
+  ctx.font = '500 26px "Sarabun", "Noto Sans Thai", sans-serif';
+  const sub = stageLabel ? `หมวด: ${stageLabel}` : "ปิดงานโดยไม่มีภาพถ่าย";
+  ctx.fillText(sub, w / 2, 355);
+
+  if (noteText && String(noteText).trim()) {
+    ctx.fillStyle = "#475569";
+    ctx.font = '400 22px "Sarabun", "Noto Sans Thai", sans-serif';
+    ctx.fillText(String(noteText).trim().slice(0, 48), w / 2, 405);
+  }
+
+  return canvas.toDataURL("image/png");
+}
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
@@ -1986,6 +2053,72 @@ function SitePhotoLog() {
     }
   }
 
+  async function uploadNoPhotoForStage(stageKey) {
+    if (!activeJobId) return;
+    const stageInfo = STAGES[stageKey];
+    const noteText = pendingNote.trim() || "ไม่มีรูปภาพ";
+    setSaving(true);
+    setError(null);
+    try {
+      const dataUrl = generateNoPhotoDataUrl(stageInfo ? stageInfo.label : "", pendingNote.trim());
+      const entry = {
+        id: newId(),
+        photo: dataUrl,
+        note: noteText,
+        actor: currentActor || "",
+        timestamp: new Date().toISOString()
+      };
+      await apiPost({
+        action: "addEntry",
+        jobId: activeJobId,
+        stage: stageKey,
+        entry
+      });
+      setPendingNote("");
+      await refreshJobs();
+      setToast(`บันทึก "ไม่มีรูปภาพ" ในหมวด${stageInfo ? stageInfo.label : ""}แล้ว`);
+    } catch (err) {
+      console.error("[APP ERROR]", err);
+      setError("บันทึกไม่สำเร็จ ลองอีกครั้ง");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function closeJobWithNoPhotos() {
+    if (!activeJob) return;
+    const missing = missingStages(activeJob);
+    if (missing.length === 0) return;
+    setSaving(true);
+    setError(null);
+    try {
+      for (const stageKey of missing) {
+        const stageInfo = STAGES[stageKey];
+        const dataUrl = generateNoPhotoDataUrl(stageInfo ? stageInfo.label : "", "");
+        const entry = {
+          id: newId(),
+          photo: dataUrl,
+          note: "ไม่มีรูปภาพ",
+          actor: currentActor || "",
+          timestamp: new Date().toISOString()
+        };
+        await apiPost({
+          action: "addEntry",
+          jobId: activeJob.id,
+          stage: stageKey,
+          entry
+        });
+      }
+      await refreshJobs();
+      setToast(`ปิดงานเรียบร้อย (ใส่ "ไม่มีรูปภาพ" ${missing.length} หมวด)`);
+    } catch (err) {
+      console.error("[APP ERROR]", err);
+      setError("ปิดงานไม่สำเร็จ ลองอีกครั้ง");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function addPrepItem() {
     const text = pendingPrepNote.trim();
     if (!text || !activeJobId) return;
@@ -2804,7 +2937,22 @@ function SitePhotoLog() {
               onClick: () => handlePrintJobPdf(),
               className: "flex items-center justify-center gap-1.5 border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 rounded-xl py-2 text-xs font-semibold transition-colors"
             }, React.createElement(FileDown, { className: "w-3.5 h-3.5" }), "ดาวน์โหลด PDF")
-          )
+          ),
+          activeDoneCount < 3 && React.createElement("button", {
+            type: "button",
+            disabled: saving,
+            onClick: () => {
+              const missingLabels = missingStages(activeJob).map(k => STAGES[k].label).join(", ");
+              setConfirmAction({
+                title: "ปิดงานด้วยภาพ 'ไม่มีรูปภาพ'?",
+                message: `ระบบจะอัปโหลดภาพ "ไม่มีรูปภาพ" ในหมวดที่ยังว่าง (${missingLabels}) เพื่อปิดงานนี้เป็นเสร็จสมบูรณ์`,
+                confirmLabel: "ปิดงานเลย",
+                confirmClass: "bg-[#074089] text-white",
+                onConfirm: () => closeJobWithNoPhotos()
+              });
+            },
+            className: "w-full flex items-center justify-center gap-1.5 border border-stone-300 bg-stone-50 text-stone-700 hover:bg-stone-100 rounded-xl py-2 text-xs font-semibold transition-colors disabled:opacity-40"
+          }, React.createElement(ImageOff, { className: "w-3.5 h-3.5 text-stone-500" }), `ปิดงาน (ใส่ "ไม่มีรูปภาพ" ในช่องที่ขาด ${3 - activeDoneCount} ช่อง)`)
         )
       ),
 
@@ -2875,7 +3023,13 @@ function SitePhotoLog() {
           onClick: () => fileInputRef.current?.click(),
           disabled: saving,
           className: `w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-50 ${ACCENT[STAGES[activeStage].accent].dot}`
-        }, React.createElement(Camera, { className: "w-4 h-4" }), "ถ่ายภาพ / เลือกรูปจากเครื่อง (เลือกได้หลายรูป)")
+        }, React.createElement(Camera, { className: "w-4 h-4" }), "ถ่ายภาพ / เลือกรูปจากเครื่อง (เลือกได้หลายรูป)"),
+        React.createElement("button", {
+          type: "button",
+          onClick: () => uploadNoPhotoForStage(activeStage),
+          disabled: saving,
+          className: "w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200 border border-stone-200 transition-colors disabled:opacity-40"
+        }, React.createElement(ImageOff, { className: "w-3.5 h-3.5" }), `ไม่มีรูปภาพ (บันทึกหมวด${STAGES[activeStage].label})`)
       ),
       React.createElement("div", { className: "space-y-2" },
         activeJob.categories[activeStage].entries.length === 0 && React.createElement("div", {
@@ -2988,7 +3142,7 @@ function SitePhotoLog() {
     React.createElement("div", { className: "text-sm text-stone-500 mb-5" }, confirmAction.message),
     React.createElement("div", { className: "flex gap-2" },
       React.createElement("button", { onClick: () => setConfirmAction(null), className: "flex-1 border border-stone-300 rounded-xl py-2.5 text-sm font-medium text-stone-600" }, "ยกเลิก"),
-      React.createElement("button", { onClick: () => { confirmAction.onConfirm(); setConfirmAction(null); }, className: "flex-1 bg-red-600 text-white rounded-xl py-2.5 text-sm font-medium" }, "ลบเลย")
+      React.createElement("button", { onClick: () => { confirmAction.onConfirm(); setConfirmAction(null); }, className: `flex-1 rounded-xl py-2.5 text-sm font-medium ${confirmAction.confirmClass || "bg-red-600 text-white"}` }, confirmAction.confirmLabel || "ลบเลย")
     ))))));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(SitePhotoLog, null));
